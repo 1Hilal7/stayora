@@ -1,0 +1,16 @@
+name: Bootstrap tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  unittest:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Tkinter for Ubuntu's Python 3.12
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes python3-tk
+      - run: /usr/bin/python3.12 -m unittest discover -s tests -v
