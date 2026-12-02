@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
+.idea/
+.vscode/
+.coverage
+.env
+.env.*
+data/*.tmp
+data/*.json
+!data/hotel.json

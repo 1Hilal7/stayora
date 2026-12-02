@@ -1,0 +1,11 @@
+{
+  "rooms": [
+    {
+      "room_number": "101",
+      "room_type": "double",
+      "capacity": 2,
+      "nightly_price": 1500.0
+    }
+  ],
+  "reservations": []
+}
