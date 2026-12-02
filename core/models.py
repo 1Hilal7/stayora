@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 
 @dataclass
@@ -7,6 +7,13 @@ class Room:
     room_type: str
     capacity: int
     nightly_price: float
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "Room":
+        return cls(**data)
 
 
 @dataclass
@@ -24,3 +31,10 @@ class Reservation:
     nightly_price: float
     total_price: float
     status: str
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "Reservation":
+        return cls(**data)
