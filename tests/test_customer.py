@@ -8,6 +8,7 @@ from core.hotel_service import HotelService
 from ui.customer.booking import BookingPage
 from ui.customer.panel import CustomerPanel
 from ui.customer.rooms import RoomSearchPage, RoomsPage
+from ui.customer.reservations import ReservationLookupPage
 
 
 class CustomerBootstrapTests(unittest.TestCase):
@@ -155,3 +156,72 @@ class BookingTests(unittest.TestCase):
                     service.create_reservation.assert_not_called()
                     page.entries["room_number"].delete.assert_not_called()
                     page.show_reservation_result.assert_not_called()
+
+class ReservationLookupTests(unittest.TestCase):
+    def test_lookup_and_cancel_only_after_confirmation(self):
+        reservation = {
+            "reservation_id": "ST-AB12CD34",
+            "first_name": "Deniz",
+            "last_name": "Örnek",
+            "phone": "05550000000",
+            "room_number": "101",
+            "room_type": "double",
+            "check_in": "2026-12-10",
+            "check_out": "2026-12-12",
+            "guest_count": 2,
+            "nights": 2,
+            "nightly_price": 1500.0,
+            "total_price": 3000.0,
+            "status": "active",
+        }
+
+        for confirmed in (False, True):
+            with self.subTest(confirmed=confirmed):
+                service = create_autospec(
+                    HotelService, instance=True, spec_set=True
+                )
+                service.get_reservation.return_value = reservation
+                service.cancel_reservation.return_value = {
+                    **reservation, "status": "cancelled"
+                }
+                page = SimpleNamespace(
+                    service=service,
+                    reservation_number_entry=Mock(
+                        **{"get.return_value": " ST-AB12CD34 "}
+                    ),
+                    status=Mock(),
+                    details=Mock(),
+                    cancel_button=Mock(),
+                )
+                page.show_reservation = partial(
+                    ReservationLookupPage.show_reservation, page
+                )
+
+                ReservationLookupPage.lookup_reservation(page)
+
+                service.get_reservation.assert_called_once_with(
+                    reservation_id="ST-AB12CD34"
+                )
+                self.assertIn(
+                    "Durum: Aktif", page.details.configure.call_args.kwargs["text"]
+                )
+                page.cancel_button.grid.assert_called_once()
+
+                with patch(
+                    "ui.customer.reservations.messagebox.askyesno",
+                    return_value=confirmed,
+                ):
+                    ReservationLookupPage.cancel_reservation(page)
+
+                if confirmed:
+                    service.cancel_reservation.assert_called_once_with(
+                        reservation_id="ST-AB12CD34"
+                    )
+                    details = page.details.configure.call_args.kwargs["text"]
+                    self.assertIn("ST-AB12CD34", details)
+                    self.assertIn("Durum: İptal Edildi", details)
+                    self.assertIsNone(page.active_reservation_id)
+                    self.assertEqual(page.cancel_button.grid_remove.call_count, 2)
+                else:
+                    service.cancel_reservation.assert_not_called()
+                    self.assertEqual(page.active_reservation_id, "ST-AB12CD34")

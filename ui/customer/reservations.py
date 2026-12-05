@@ -1,1 +1,135 @@
-"""Reserved for customer reservation lookup."""
+from tkinter import messagebox, ttk
+
+from core.exceptions import HotelError
+
+
+class ReservationLookupPage(ttk.Frame):
+    """Show reservation details and allow cancellation of an active booking."""
+
+    def __init__(self, parent, service):
+        super().__init__(parent, padding=16)
+        self.service = service
+        self.active_reservation_id = None
+        self.columnconfigure(0, weight=1)
+
+        lookup_form = ttk.Frame(self)
+        lookup_form.grid(row=0, column=0, sticky="w")
+
+        ttk.Label(lookup_form, text="Rezervasyon numarası").grid(
+            row=0, column=0, sticky="w"
+        )
+        self.reservation_number_entry = ttk.Entry(lookup_form, width=28)
+        self.reservation_number_entry.grid(
+            row=1, column=0, sticky="w", pady=(8, 0)
+        )
+        ttk.Button(
+            lookup_form,
+            text="Sorgula",
+            command=self.lookup_reservation,
+            style="Primary.TButton",
+        ).grid(row=1, column=1, sticky="w", padx=(8, 0), pady=(8, 0))
+
+        self.status = ttk.Label(self, wraplength=480)
+        self.status.grid(row=1, column=0, sticky="w", pady=(8, 0))
+
+        self.details = ttk.Label(self, justify="left")
+        self.details.grid(row=2, column=0, sticky="w", pady=(8, 0))
+
+        self.cancel_button = ttk.Button(
+            self,
+            text="Rezervasyonu İptal Et",
+            command=self.cancel_reservation,
+            style="Danger.TButton",
+        )
+
+    def lookup_reservation(self):
+        self.status.configure(text="")
+        self.details.configure(text="")
+        self.active_reservation_id = None
+        self.cancel_button.grid_remove()
+
+        reservation_id = self.reservation_number_entry.get().strip()
+        if not reservation_id:
+            self.status.configure(text="Rezervasyon numarasını girin.")
+            return
+
+        try:
+            reservation = self.service.get_reservation(
+                reservation_id=reservation_id
+            )
+        except NotImplementedError:
+            self.status.configure(
+                text="Rezervasyon sorgulama geliştirme aşamasında."
+            )
+            return
+        except HotelError as error:
+            self.status.configure(text=str(error))
+            return
+
+        self.show_reservation(reservation)
+
+    def show_reservation(self, reservation):
+        room_types = {
+            "single": "Tek Kişilik",
+            "double": "Çift Kişilik",
+            "family": "Aile",
+            "suite": "Suit",
+        }
+        statuses = {
+            "active": "Aktif",
+            "cancelled": "İptal Edildi",
+        }
+        separators = str.maketrans(",.", ".,")
+        nightly_price = f"{reservation['nightly_price']:,.2f}".translate(separators)
+        total_price = f"{reservation['total_price']:,.2f}".translate(separators)
+
+        self.details.configure(
+            text=(
+                f"Rezervasyon numarası: {reservation['reservation_id']}\n"
+                f"Müşteri: {reservation['first_name']} {reservation['last_name']}\n"
+                f"Telefon: {reservation['phone']}\n"
+                f"Oda: {reservation['room_number']} "
+                f"({room_types[reservation['room_type']]})\n"
+                f"Giriş: {reservation['check_in']}\n"
+                f"Çıkış: {reservation['check_out']}\n"
+                f"Kişi sayısı: {reservation['guest_count']}\n"
+                f"Gece sayısı: {reservation['nights']}\n"
+                f"Gecelik fiyat: {nightly_price} TL\n"
+                f"Toplam: {total_price} TL\n"
+                f"Durum: {statuses[reservation['status']]}"
+            )
+        )
+
+        if reservation["status"] == "active":
+            self.active_reservation_id = reservation["reservation_id"]
+            self.cancel_button.grid(row=3, column=0, sticky="w", pady=(16, 0))
+        else:
+            self.active_reservation_id = None
+            self.cancel_button.grid_remove()
+
+    def cancel_reservation(self):
+        reservation_id = self.active_reservation_id
+        if reservation_id is None:
+            return
+
+        if not messagebox.askyesno(
+            "Rezervasyonu İptal Et",
+            f"{reservation_id} numaralı rezervasyonu iptal etmek istiyor musunuz?",
+            parent=self,
+            default=messagebox.NO,
+        ):
+            return
+
+        try:
+            reservation = self.service.cancel_reservation(
+                reservation_id=reservation_id
+            )
+        except NotImplementedError:
+            self.status.configure(text="Rezervasyon iptali geliştirme aşamasında.")
+            return
+        except HotelError as error:
+            self.status.configure(text=str(error))
+            return
+
+        self.show_reservation(reservation)
+        self.status.configure(text="Rezervasyon iptal edildi.")

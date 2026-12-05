@@ -2,6 +2,7 @@ from tkinter import ttk
 
 from ui.customer.booking import BookingPage
 from ui.customer.rooms import RoomSearchPage, RoomsPage
+from ui.customer.reservations import ReservationLookupPage
 
 
 class CustomerPanel(ttk.Frame):
@@ -64,9 +65,7 @@ class CustomerPanel(ttk.Frame):
         self.room_search_page = RoomSearchPage(
             self, service, self.open_booking_for_room
         )
-        self.placeholder = ttk.Label(
-            self, text="Bu bölüm geliştirme aşamasında."
-        )
+        self.reservation_lookup_page = ReservationLookupPage(self, service)
 
         self.show_page("Odalar")
 
@@ -75,7 +74,7 @@ class CustomerPanel(ttk.Frame):
         self.rooms_page.grid_remove()
         self.room_search_page.grid_remove()
         self.booking_page.grid_remove()
-        self.placeholder.grid_remove()
+        self.reservation_lookup_page.grid_remove()
 
         if title == "Odalar":
             self.rooms_page.grid(row=3, column=0, sticky="nsew", pady=(8, 0))
@@ -84,8 +83,10 @@ class CustomerPanel(ttk.Frame):
             self.room_search_page.grid(row=3, column=0, sticky="nsew", pady=(8, 0))
         elif title == "Rezervasyon Yap":
             self.booking_page.grid(row=3, column=0, sticky="nsew", pady=(8, 0))
-        else:
-            self.placeholder.grid(row=3, column=0, sticky="nw", pady=(8, 0))
+        elif title == "Rezervasyon Sorgula":
+            self.reservation_lookup_page.grid(
+                row=3, column=0, sticky="nsew", pady=(8, 0)
+            )
 
     def open_booking_for_room(self, room_number, check_in, check_out, guest_count):
         self.booking_page.prefill_stay(room_number, check_in, check_out, guest_count)
