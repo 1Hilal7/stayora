@@ -2,11 +2,14 @@ import importlib
 import json
 import os
 import unittest
+from datetime import date
+from decimal import Decimal, localcontext
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
 from app import App, AdminLoginPage, AdminPanel, HomePage
+from core import validators
 from core.exceptions import HotelError
 from core.hotel_service import HotelService
 from core.models import Reservation, Room
@@ -381,3 +384,147 @@ class JsonRepositoryTests(unittest.TestCase):
         os.chdir(self.root)
 
         self.assertEqual(JsonRepository().path, project_root / "data" / "hotel.json")
+
+
+class CoreValidationTests(unittest.TestCase):
+    def test_parses_iso_dates_including_past_leap_days(self):
+        self.assertEqual(validators.parse_date("2000-02-29"), date(2000, 2, 29))
+        self.assertEqual(validators.parse_date(" 2024-02-29 "), date(2024, 2, 29))
+
+    def test_rejects_invalid_date_formats_and_calendar_dates(self):
+        invalid_dates = (
+            None, "", "  ", date(2024, 2, 29), "20240229", "2024-W09-4",
+            "2024/02/29", "2024-2-29", "2024-02-9", "2024-02-29T00:00",
+            "1900-02-29", "2023-02-29", "2024-04-31", "2024-13-01",
+            "2024-00-01", "2024-01-00", "0000-01-01",
+        )
+        for value in invalid_dates:
+            with self.subTest(value=value), self.assertRaises(HotelError):
+                validators.parse_date(value)
+
+    def test_validates_date_range_and_reports_invalid_boundaries(self):
+        self.assertEqual(
+            validators.validate_date_range("2024-02-29", "2024-03-01"),
+            (date(2024, 2, 29), date(2024, 3, 1)),
+        )
+        for end in ("2024-02-29", "2024-02-28"):
+            with self.subTest(end=end):
+                with self.assertRaisesRegex(HotelError, "sonra"):
+                    validators.validate_date_range("2024-02-29", end)
+        for start, end, field in (
+            ("", "2024-03-01", "Giriş tarihi"),
+            ("2024-02-29", "", "Çıkış tarihi"),
+        ):
+            with self.subTest(field=field), self.assertRaisesRegex(HotelError, field):
+                validators.validate_date_range(start, end)
+
+    def test_guest_count_and_capacity_require_positive_integers(self):
+        invalid_counts = (
+            None, "2", "", -1, 0, 1.5, 2.0, Decimal("2"), True, False,
+            float("nan"), float("inf"), float("-inf"),
+        )
+        for validate in (validators.validate_guest_count, validators.validate_room_capacity):
+            self.assertEqual(validate(1), 1)
+            self.assertEqual(validate(25), 25)
+            for value in invalid_counts:
+                with self.subTest(validator=validate.__name__, value=value):
+                    with self.assertRaises(HotelError):
+                        validate(value)
+
+    def test_price_preserves_decimal_precision_without_context_rounding(self):
+        with localcontext() as context:
+            context.prec = 2
+            for value, expected in (
+                (1500, "1500"), (1500.01, "1500.01"), (0.01, "0.01"),
+                (Decimal("1500.0100"), "1500.01"), (Decimal("1E+3"), "1000"),
+            ):
+                with self.subTest(value=value):
+                    price = validators.validate_nightly_price(value)
+                    self.assertIsInstance(price, Decimal)
+                    self.assertEqual(price, Decimal(expected))
+            with self.assertRaises(HotelError):
+                validators.validate_nightly_price(Decimal("1500.001"))
+
+    def test_price_rejects_invalid_values_and_excess_fractional_digits(self):
+        invalid_prices = (
+            None, "", "1500.00", True, False, 0, -1, Decimal("-0"), 1.001,
+            Decimal("0.00100"), float("nan"), float("inf"), float("-inf"),
+            Decimal("sNaN"), Decimal("Infinity"), Decimal("-Infinity"),
+        )
+        for value in invalid_prices:
+            with self.subTest(value=value), self.assertRaises(HotelError):
+                validators.validate_nightly_price(value)
+
+    def test_guest_capacity_checks_both_inputs_and_allows_exact_fit(self):
+        self.assertIsNone(validators.validate_guest_capacity(1, 2))
+        self.assertIsNone(validators.validate_guest_capacity(2, 2))
+        for guests, capacity, message in (
+            (3, 2, "aşamaz"), (0, 2, "Misafir sayısı"), (1, True, "Oda kapasitesi"),
+        ):
+            with self.subTest(guests=guests, capacity=capacity):
+                with self.assertRaisesRegex(HotelError, message):
+                    validators.validate_guest_capacity(guests, capacity)
+
+    def test_required_text_rejects_missing_blank_and_non_text_values(self):
+        for validate in (
+            validators.validate_room_number, validators.validate_room_type,
+            validators.validate_reservation_id, validators.validate_first_name,
+            validators.validate_last_name, validators.normalize_phone,
+            validators.validate_reservation_status,
+        ):
+            for value in (None, "", " \t\n", 7, True):
+                with self.subTest(validator=validate.__name__, value=value):
+                    with self.assertRaises(HotelError):
+                        validate(value)
+
+    def test_names_and_room_number_preserve_text(self):
+        self.assertEqual(validators.validate_first_name(" Çağrı Deniz "), "Çağrı Deniz")
+        self.assertEqual(validators.validate_last_name("Öztürk-Işık"), "Öztürk-Işık")
+        self.assertEqual(validators.validate_room_number(" 007 "), "007")
+        self.assertEqual(validators.validate_room_number("A-007"), "A-007")
+
+    def test_phone_normalization_preserves_leading_zeros_and_optional_plus(self):
+        for value, expected in (
+            (" 0 (555) 000-00-00 ", "05550000000"),
+            ("+90 (555) 000-00-00", "+905550000000"),
+            ("0123456789", "0123456789"),
+            ("+012345678901234", "+012345678901234"),
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(validators.normalize_phone(value), expected)
+
+    def test_phone_rejects_wrong_digit_counts_and_unsupported_characters(self):
+        for value in (
+            "012345678", "0123456789012345", "0555.000.0000", "0+5550000000",
+            "++905550000000", "0555abc0000", "０５５５０００００００",
+        ):
+            with self.subTest(value=value), self.assertRaises(HotelError):
+                validators.normalize_phone(value)
+
+    def test_room_types_and_reservation_statuses_use_contract_values(self):
+        for validate, valid, invalid in (
+            (validators.validate_room_type, ("single", "double", "family", "suite"),
+             ("Double", "standard", "Çift Kişilik")),
+            (validators.validate_reservation_status, ("active", "cancelled"),
+             ("Active", "canceled", "completed")),
+        ):
+            for value in valid:
+                with self.subTest(value=value):
+                    self.assertEqual(validate(value), value)
+            for value in invalid:
+                with self.subTest(value=value), self.assertRaises(HotelError):
+                    validate(value)
+
+    def test_reservation_id_requires_exact_prefix_and_uppercase_hex(self):
+        self.assertEqual(validators.validate_reservation_id(" ST-0000ABCD "), "ST-0000ABCD")
+        for value in ("st-0000ABCD", "ST-0000abcd", "ST-1234567", "ST-123456789", "ST-ABCDEFGH"):
+            with self.subTest(value=value), self.assertRaises(HotelError):
+                validators.validate_reservation_id(value)
+
+    def test_validation_error_is_compatible_with_hotel_error_and_value_error(self):
+        with self.assertRaises(HotelError) as caught:
+            validators.parse_date("2023-02-29")
+
+        self.assertIsInstance(caught.exception, ValueError)
+        self.assertIsInstance(caught.exception.__cause__, ValueError)
+        self.assertIn("takvim tarihi", str(caught.exception))
