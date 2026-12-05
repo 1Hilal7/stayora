@@ -1,13 +1,16 @@
 import importlib
 import json
+import os
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from tempfile import TemporaryDirectory
+from unittest.mock import Mock, patch
 
 from app import App, AdminLoginPage, AdminPanel, HomePage
 from core.exceptions import HotelError
 from core.hotel_service import HotelService
 from core.models import Reservation, Room
+from core.repository import JsonRepository
 
 
 class CoreBootstrapTests(unittest.TestCase):
@@ -193,3 +196,188 @@ class CoreModelTests(unittest.TestCase):
 
                 self.assertEqual(reservation.status, status)
                 self.assertEqual(reservation.to_dict()["status"], status)
+
+
+class JsonRepositoryTests(unittest.TestCase):
+    def setUp(self):
+        directory = self.enterContext(TemporaryDirectory())
+        self.root = Path(directory).resolve()
+        self.path = self.root / "hotel.json"
+        self.repository = JsonRepository(str(self.path))
+        self.room = Room("007", "suite", 2, 2400.0)
+        self.reservation = Reservation(
+            "ST-AB12CD34", "Çağrı", "Öztürk", "05550000000", "007", "double",
+            "2026-12-10", "2026-12-12", 2, 2, 1500.50, 3001.0, "cancelled",
+        )
+
+    def test_loads_existing_json_into_models(self):
+        data = {
+            "rooms": [self.room.to_dict()],
+            "reservations": [self.reservation.to_dict()],
+        }
+        self.path.write_text(json.dumps(data), encoding="utf-8")
+
+        self.assertEqual(self.repository.load(), ([self.room], [self.reservation]))
+
+    def test_first_load_creates_fictional_seed(self):
+        rooms, reservations = self.repository.load()
+
+        self.assertTrue(rooms)
+        self.assertTrue(all(isinstance(room, Room) for room in rooms))
+        self.assertEqual(reservations, [])
+        self.assertEqual(
+            json.loads(self.path.read_text(encoding="utf-8")),
+            {"rooms": [room.to_dict() for room in rooms], "reservations": []},
+        )
+        self.assertEqual(JsonRepository(self.path).load(), (rooms, reservations))
+
+    def test_load_and_save_create_missing_parent_directories(self):
+        initialization_path = self.root / "first" / "data" / "hotel.json"
+        JsonRepository(initialization_path).load()
+        self.assertTrue(initialization_path.is_file())
+
+        save_path = self.root / "second" / "data" / "hotel.json"
+        repository = JsonRepository(save_path)
+        repository.save([self.room], [])
+        self.assertEqual(repository.load(), ([self.room], []))
+
+    def test_save_and_reload_preserve_unicode_zeros_status_and_snapshots(self):
+        self.repository.save([self.room], [self.reservation])
+
+        content = self.path.read_text(encoding="utf-8")
+        self.assertIn("Çağrı", content)
+        self.assertIn("Öztürk", content)
+        self.assertEqual(
+            json.loads(content),
+            {"rooms": [self.room.to_dict()], "reservations": [self.reservation.to_dict()]},
+        )
+        rooms, reservations = JsonRepository(self.path).load()
+        self.assertEqual(rooms, [self.room])
+        self.assertEqual(reservations, [self.reservation])
+        restored = reservations[0]
+        self.assertEqual(restored.phone, "05550000000")
+        self.assertEqual(restored.room_number, "007")
+        self.assertEqual(restored.status, "cancelled")
+        self.assertEqual((restored.room_type, restored.nightly_price, restored.total_price),
+                         ("double", 1500.50, 3001.0))
+        self.assertEqual((rooms[0].room_type, rooms[0].nightly_price), ("suite", 2400.0))
+
+    def test_load_and_save_reject_corrupted_files_without_overwriting(self):
+        invalid_data = (
+            b'{"rooms":',
+            b'\xff',
+            b'[]',
+            b'{"rooms": []}',
+            b'{"rooms": [], "reservations": [], "extra": []}',
+            b'{"rooms": {}, "reservations": []}',
+            b'{"rooms": [], "reservations": [null]}',
+            b'{"rooms":[{"room_number":7,"room_type":"double","capacity":true,'
+            b'"nightly_price":1500}],"reservations":[]}',
+        )
+        for content in invalid_data:
+            with self.subTest(content=content):
+                self.path.write_bytes(content)
+                with self.assertRaisesRegex(HotelError, "geçersiz"):
+                    self.repository.load()
+                with self.assertRaisesRegex(HotelError, "geçersiz"):
+                    self.repository.save([self.room], [])
+                self.assertEqual(self.path.read_bytes(), content)
+                self.assertEqual(list(self.root.iterdir()), [self.path])
+
+    def test_rejects_each_missing_model_field(self):
+        for collection, model in (("rooms", self.room), ("reservations", self.reservation)):
+            for field in model.to_dict():
+                with self.subTest(collection=collection, field=field):
+                    record = model.to_dict()
+                    del record[field]
+                    data = {"rooms": [], "reservations": []}
+                    data[collection].append(record)
+                    self.path.write_text(json.dumps(data), encoding="utf-8")
+                    with self.assertRaisesRegex(HotelError, collection):
+                        self.repository.load()
+
+    def test_save_replaces_from_a_complete_file_in_the_same_directory(self):
+        self.repository.save([self.room], [])
+        original = self.path.read_bytes()
+
+        def check_and_replace(source, destination):
+            self.assertEqual(source.parent, self.path.parent)
+            self.assertNotEqual(source, self.path)
+            self.assertEqual(destination, self.path)
+            self.assertEqual(self.path.read_bytes(), original)
+            payload = json.loads(source.read_text(encoding="utf-8"))
+            self.assertEqual(payload["reservations"], [self.reservation.to_dict()])
+            real_replace(source, destination)
+
+        real_replace = os.replace
+        with patch("core.repository.os.replace", side_effect=check_and_replace) as replace:
+            self.repository.save([self.room], [self.reservation])
+
+        replace.assert_called_once()
+        self.assertEqual(self.repository.load(), ([self.room], [self.reservation]))
+        self.assertEqual(list(self.root.iterdir()), [self.path])
+
+    def test_write_failure_preserves_original_and_cleans_partial_file(self):
+        self.repository.save([self.room], [])
+        original = self.path.read_bytes()
+
+        def fail_during_write(data, stream, **options):
+            stream.write('{"rooms":')
+            raise OSError("disk full")
+
+        with patch("core.repository.json.dump", side_effect=fail_during_write):
+            with patch("core.repository.os.replace") as replace:
+                with self.assertRaisesRegex(HotelError, "kaydedilemedi"):
+                    self.repository.save([], [self.reservation])
+                replace.assert_not_called()
+
+        self.assertEqual(self.path.read_bytes(), original)
+        self.assertEqual(list(self.root.iterdir()), [self.path])
+
+    def test_replace_failure_preserves_original_and_cleans_temporary_file(self):
+        self.repository.save([self.room], [])
+        original = self.path.read_bytes()
+        with patch("core.repository.os.replace", side_effect=PermissionError) as replace:
+            with self.assertRaisesRegex(HotelError, "kaydedilemedi"):
+                self.repository.save([], [self.reservation])
+
+        replace.assert_called_once()
+        self.assertEqual(self.path.read_bytes(), original)
+        self.assertEqual(list(self.root.iterdir()), [self.path])
+
+    def test_read_error_is_reported_without_attempting_initialization(self):
+        self.path.mkdir()
+
+        with self.assertRaisesRegex(HotelError, "okunamadı"):
+            self.repository.load()
+
+        self.assertTrue(self.path.is_dir())
+
+    def test_rejects_non_finite_prices_without_changing_file(self):
+        self.repository.save([self.room], [self.reservation])
+        original = self.path.read_bytes()
+        for number in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(number=number):
+                self.reservation.total_price = number
+                with self.assertRaisesRegex(HotelError, "kaydedilemedi"):
+                    self.repository.save([self.room], [self.reservation])
+                self.assertEqual(self.path.read_bytes(), original)
+                self.assertEqual(list(self.root.iterdir()), [self.path])
+
+    def test_rejects_non_finite_numbers_when_loading(self):
+        for number in ("NaN", "Infinity", "-Infinity", "1e999"):
+            with self.subTest(number=number):
+                content = (
+                    '{"rooms":[{"room_number":"007","room_type":"double","capacity":2,'
+                    f'"nightly_price":{number}}}],"reservations":[]}}'
+                )
+                self.path.write_text(content, encoding="utf-8")
+                with self.assertRaisesRegex(HotelError, "nightly_price"):
+                    self.repository.load()
+
+    def test_default_path_is_independent_of_working_directory(self):
+        project_root = Path(__file__).resolve().parents[1]
+        self.addCleanup(os.chdir, Path.cwd())
+        os.chdir(self.root)
+
+        self.assertEqual(JsonRepository().path, project_root / "data" / "hotel.json")
