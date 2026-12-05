@@ -1,17 +1,20 @@
 import unittest
+from functools import partial
 from tkinter import ttk
 from types import SimpleNamespace
-from unittest.mock import Mock, create_autospec
+from unittest.mock import Mock, create_autospec, patch
 
 from core.hotel_service import HotelService
-from ui.customer.rooms import RoomsPage, RoomSearchPage
-
+from ui.customer.booking import BookingPage
 from ui.customer.panel import CustomerPanel
+from ui.customer.rooms import RoomSearchPage, RoomsPage
 
 
 class CustomerBootstrapTests(unittest.TestCase):
     def test_customer_panel_is_a_frame(self):
         self.assertTrue(issubclass(CustomerPanel, ttk.Frame))
+
+
 class RoomSearchTests(unittest.TestCase):
     def test_search_passes_dates_and_guest_count_to_service(self):
         service = create_autospec(HotelService, instance=True, spec_set=True)
@@ -24,6 +27,7 @@ class RoomSearchTests(unittest.TestCase):
             guest_count_entry=Mock(**{"get.return_value": "2"}),
             search_status=Mock(),
             results=Mock(),
+            reserve_button=Mock(),
         )
         page.results.table.get_children.return_value = ()
 
@@ -37,6 +41,7 @@ class RoomSearchTests(unittest.TestCase):
         page.results.show_rooms.assert_called_once_with(
             [], empty_message="Uygun oda bulunamadı."
         )
+
     def test_show_rooms_inserts_a_formatted_room_row(self):
         page = SimpleNamespace(table=Mock(), status=Mock())
         rooms = [
@@ -55,3 +60,98 @@ class RoomSearchTests(unittest.TestCase):
             "end",
             values=("101", "Çift Kişilik", 2, "1.500,00 TL"),
         )
+
+    def test_selected_room_prefills_booking_and_opens_form(self):
+        fields = (
+            "room_number", "check_in", "check_out", "guest_count", "first_name"
+        )
+        booking = SimpleNamespace(entries={field: Mock() for field in fields})
+        booking.prefill_stay = partial(BookingPage.prefill_stay, booking)
+        panel = SimpleNamespace(booking_page=booking, show_page=Mock())
+
+        table = Mock()
+        table.selection.return_value = ("row-2",)
+        table.index.return_value = 1
+        search = SimpleNamespace(
+            results=SimpleNamespace(table=table),
+            result_rooms=[{"room_number": "101"}, {"room_number": "102"}],
+            result_stay=("2026-12-10", "2026-12-12", 2),
+            search_status=Mock(),
+            on_room_selected=partial(CustomerPanel.open_booking_for_room, panel),
+        )
+
+        RoomSearchPage.reserve_selected_room(search)
+
+        booking.entries["room_number"].insert.assert_called_once_with(0, "102")
+        booking.entries["check_in"].insert.assert_called_once_with(0, "2026-12-10")
+        booking.entries["check_out"].insert.assert_called_once_with(0, "2026-12-12")
+        booking.entries["guest_count"].insert.assert_called_once_with(0, "2")
+        booking.entries["first_name"].delete.assert_not_called()
+        panel.show_page.assert_called_once_with("Rezervasyon Yap")
+
+
+class BookingTests(unittest.TestCase):
+    def test_only_confirmed_quote_creates_reservation(self):
+        form_values = {
+            "first_name": "Deniz",
+            "last_name": "Örnek",
+            "phone": "05550000000",
+            "room_number": "101",
+            "check_in": "2026-12-10",
+            "check_out": "2026-12-12",
+            "guest_count": "2",
+        }
+        reservation_details = {**form_values, "guest_count": 2}
+        quote_details = {
+            key: reservation_details[key]
+            for key in ("room_number", "check_in", "check_out", "guest_count")
+        }
+
+        for confirmed in (False, True):
+            with self.subTest(confirmed=confirmed):
+                service = create_autospec(
+                    HotelService, instance=True, spec_set=True
+                )
+                service.quote_reservation.return_value = {
+                    **quote_details,
+                    "nights": 2,
+                    "nightly_price": 1500.0,
+                    "total_price": 3000.0,
+                }
+                service.create_reservation.return_value = {
+                    "reservation_id": "ST-AB12CD34"
+                }
+                page = SimpleNamespace(
+                    service=service,
+                    entries={
+                        key: Mock(**{"get.return_value": value})
+                        for key, value in form_values.items()
+                    },
+                    status=Mock(),
+                    show_reservation_result=Mock(),
+                )
+
+                with patch(
+                    "ui.customer.booking.messagebox.askyesno",
+                    return_value=confirmed,
+                ) as confirm:
+                    BookingPage.show_quote(page)
+
+                service.quote_reservation.assert_called_once_with(**quote_details)
+                confirm.assert_called_once()
+
+                if confirmed:
+                    service.create_reservation.assert_called_once_with(
+                        **reservation_details
+                    )
+                    page.status.configure.assert_called_with(
+                        text="Rezervasyon numaranız: ST-AB12CD34"
+                    )
+                    page.show_reservation_result.assert_called_once()
+                    result_id, summary = page.show_reservation_result.call_args.args
+                    self.assertEqual(result_id, "ST-AB12CD34")
+                    self.assertIn("Toplam: 3.000,00 TL", summary)
+                else:
+                    service.create_reservation.assert_not_called()
+                    page.entries["room_number"].delete.assert_not_called()
+                    page.show_reservation_result.assert_not_called()
