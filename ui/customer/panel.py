@@ -1,4 +1,5 @@
 from tkinter import ttk
+from ui.customer.rooms import RoomsPage, RoomSearchPage
 
 
 class CustomerPanel(ttk.Frame):
@@ -41,10 +42,26 @@ class CustomerPanel(ttk.Frame):
         self.page_title = ttk.Label(self, style="Subtitle.TLabel")
         self.page_title.grid(row=2, column=0, sticky="w")
 
-        ttk.Label(self, text="Bu bölüm geliştirme aşamasında.").grid(
-            row=3, column=0, sticky="w", pady=(8, 0)
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(3, weight=1)
+
+        self.rooms_page = RoomsPage(self, service)
+        self.room_search_page = RoomSearchPage(self, service)
+        self.placeholder = ttk.Label(
+            self, text="Bu bölüm geliştirme aşamasında."
         )
         self.show_page("Odalar")
 
     def show_page(self, title):
         self.page_title.configure(text=title)
+        self.rooms_page.grid_remove()
+        self.room_search_page.grid_remove()
+        self.placeholder.grid_remove()
+
+        if title == "Odalar":
+            self.rooms_page.grid(row=3, column=0, sticky="nsew", pady=(8, 0))
+            self.rooms_page.refresh()
+        elif title == "Uygun Oda Ara":
+            self.room_search_page.grid(row=3, column=0, sticky="nsew", pady=(8, 0))
+        else:
+            self.placeholder.grid(row=3, column=0, sticky="nw", pady=(8, 0))
