@@ -90,6 +90,36 @@ class RoomSearchTests(unittest.TestCase):
         booking.entries["first_name"].delete.assert_not_called()
         panel.show_page.assert_called_once_with("Rezervasyon Yap")
 
+    def test_invalid_search_input_does_not_call_service(self):
+        cases = (
+            ("2026-02-30", "2026-03-02", "2", "Tarihleri YYYY-MM-DD"),
+            ("2026-12-12", "2026-12-10", "2", "Çıkış tarihi"),
+            ("2026-12-10", "2026-12-10", "2", "Çıkış tarihi"),
+            ("2026-12-10", "2026-12-12", "iki", "Kişi sayısını"),
+            ("2026-12-10", "2026-12-12", "0", "Kişi sayısını"),
+        )
+
+        for check_in, check_out, guests, expected_message in cases:
+            with self.subTest(check_in=check_in, check_out=check_out, guests=guests):
+                service = create_autospec(
+                    HotelService, instance=True, spec_set=True
+                )
+                page = SimpleNamespace(
+                    service=service,
+                    check_in_entry=Mock(**{"get.return_value": check_in}),
+                    check_out_entry=Mock(**{"get.return_value": check_out}),
+                    guest_count_entry=Mock(**{"get.return_value": guests}),
+                    search_status=Mock(),
+                    results=Mock(),
+                    reserve_button=Mock(),
+                )
+
+                RoomSearchPage.search(page)
+
+                service.find_available_rooms.assert_not_called()
+                message = page.search_status.configure.call_args.kwargs["text"]
+                self.assertIn(expected_message, message)
+
 
 class BookingTests(unittest.TestCase):
     def test_only_confirmed_quote_creates_reservation(self):
