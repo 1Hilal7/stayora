@@ -1,1 +1,1 @@
-"""Administrator interface package."""
+# Stayora yönetici paneli paketi.
