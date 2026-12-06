@@ -1,5 +1,6 @@
 from tkinter import ttk, messagebox
 from core.exceptions import HotelError
+from ui.admin.utils import format_money
 
 
 class ReservationsPage(ttk.Frame):
@@ -13,22 +14,30 @@ class ReservationsPage(ttk.Frame):
 
         # Arama alanı
         search = ttk.Frame(self)
-        search.pack(fill="x", pady=10)
+        search.pack(fill="x", pady=5)
 
         ttk.Label(search, text="Rezervasyon ara:").pack(side="left")
 
-        self.search_entry = ttk.Entry(search)
-        self.search_entry.pack(side="left", padx=10)
+        self.search_entry = ttk.Entry(search, width=16)
+        self.search_entry.pack(side="left", padx=5, fill="x", expand=True)
 
-        ttk.Button(search, text="Ara",
-                   command=self.refresh).pack(side="left")
+        ttk.Button(
+            search, text="Ara", command=self.refresh,
+            style="Primary.TButton"
+        ).pack(side="left")
 
-        ttk.Button(search, text="Tümünü Göster",
-                   command=self.show_all).pack(side="left", padx=5)
+        ttk.Button(
+            search, text="Tümünü Göster", command=self.show_all,
+            style="Secondary.TButton"
+        ).pack(side="left", padx=5)
+
+        self.search_entry.bind("<Return>", lambda event: self.refresh())
 
         # Rezervasyon bilgileri
-        form = ttk.LabelFrame(self, text="Rezervasyon Bilgileri", padding=10)
-        form.pack(fill="x", pady=10)
+        form = ttk.LabelFrame(
+            self, text="Rezervasyon Bilgileri", padding=8
+        )
+        form.pack(fill="x", pady=5)
 
         fields = {
             "first_name": "Ad",
@@ -40,54 +49,83 @@ class ReservationsPage(ttk.Frame):
             "guest_count": "Kişi Sayısı"
         }
 
+        for i in range(4):
+            form.columnconfigure(i, weight=1)
+
         for index, (key, title) in enumerate(fields.items()):
             row = index // 4 * 2
             column = index % 4
 
             ttk.Label(form, text=title).grid(
-                row=row, column=column, sticky="w", padx=5)
+                row=row, column=column, sticky="w", padx=4
+            )
 
-            entry = ttk.Entry(form, width=15)
-            entry.grid(row=row+1, column=column, padx=5, pady=5)
+            entry = ttk.Entry(form, width=12)
+            entry.grid(
+                row=row + 1, column=column,
+                padx=4, pady=4, sticky="ew"
+            )
             self.entries[key] = entry
 
         # İşlem butonları
         buttons = ttk.Frame(self)
-        buttons.pack(fill="x", pady=10)
+        buttons.pack(fill="x", pady=5)
 
-        ttk.Button(buttons, text="Güncelle",
-                   command=self.update).pack(side="left", padx=5)
+        actions = [
+            ("Güncelle", self.update_reservation, "Primary.TButton"),
+            ("İptal Et", self.cancel, "Danger.TButton"),
+            ("Temizle", self.clear, "Secondary.TButton")
+        ]
 
-        ttk.Button(buttons, text="İptal Et",
-                   command=self.cancel).pack(side="left", padx=5)
-
-        ttk.Button(buttons, text="Temizle",
-                   command=self.clear).pack(side="left", padx=5)
+        for title, command, style in actions:
+            ttk.Button(
+                buttons, text=title, command=command, style=style
+            ).pack(side="left", padx=4)
 
         # Rezervasyon tablosu
-        columns = ("id", "name", "room", "start",
-                   "end", "guests", "price", "status")
+        columns = (
+            "id", "name", "room", "start",
+            "end", "guests", "price", "status"
+        )
 
-        headings = ("Rezervasyon No", "Müşteri", "Oda",
-                    "Giriş", "Çıkış", "Kişi", "Tutar", "Durum")
+        headings = (
+            "Rezervasyon No", "Müşteri", "Oda",
+            "Giriş", "Çıkış", "Kişi", "Tutar", "Durum"
+        )
 
-        table_frame = ttk.Frame(self)
-        table_frame.pack(fill="both", expand=True)
+        frame = ttk.Frame(self)
+        frame.pack(fill="both", expand=True)
+        frame.columnconfigure(0, weight=1)
+        frame.rowconfigure(0, weight=1)
 
         self.table = ttk.Treeview(
-            table_frame, columns=columns, show="headings",
-            selectmode="browse")
+            frame, columns=columns, show="headings",
+            selectmode="browse", style="App.Treeview",
+            height=6, takefocus=True
+        )
 
         for column, title in zip(columns, headings):
             self.table.heading(column, text=title)
             self.table.column(column, width=110, anchor="center")
 
-        scrollbar = ttk.Scrollbar(
-            table_frame, orient="horizontal", command=self.table.xview)
+        vertical = ttk.Scrollbar(
+            frame, orient="vertical",
+            command=self.table.yview, takefocus=False
+        )
 
-        scrollbar.pack(side="bottom", fill="x")
-        self.table.config(xscrollcommand=scrollbar.set)
-        self.table.pack(fill="both", expand=True)
+        horizontal = ttk.Scrollbar(
+            frame, orient="horizontal",
+            command=self.table.xview, takefocus=False
+        )
+
+        self.table.grid(row=0, column=0, sticky="nsew")
+        vertical.grid(row=0, column=1, sticky="ns")
+        horizontal.grid(row=1, column=0, sticky="ew")
+
+        self.table.config(
+            yscrollcommand=vertical.set,
+            xscrollcommand=horizontal.set
+        )
 
         self.table.bind("<<TreeviewSelect>>", self.select)
 
@@ -97,17 +135,21 @@ class ReservationsPage(ttk.Frame):
     def refresh(self):
         try:
             records = self.service.list_reservations(
-                query=self.search_entry.get().strip())
+                query=self.search_entry.get().strip()
+            )
 
             self.clear()
             self.table.delete(*self.table.get_children())
             self.records = {}
 
             for record in records:
-                rid = record["reservation_id"]
+                rid = str(record["reservation_id"])
                 self.records[rid] = record
 
-                status = "Aktif" if record["status"] == "active" else "İptal"
+                status = (
+                    "Aktif" if record["status"] == "active"
+                    else "İptal"
+                )
 
                 self.table.insert("", "end", iid=rid, values=(
                     rid,
@@ -116,7 +158,7 @@ class ReservationsPage(ttk.Frame):
                     record["check_in"],
                     record["check_out"],
                     record["guest_count"],
-                    f"{record['total_price']:.2f} TL",
+                    format_money(record["total_price"]),
                     status
                 ))
 
@@ -136,7 +178,7 @@ class ReservationsPage(ttk.Frame):
                 entry.insert(0, str(record[key]))
 
     # Rezervasyonu güncelle
-    def update(self):
+    def update_reservation(self):
         if not self.selected_id:
             self.show_error("Önce rezervasyon seçiniz.")
             return
@@ -146,16 +188,22 @@ class ReservationsPage(ttk.Frame):
             return
 
         try:
-            data = {key: entry.get().strip()
-                    for key, entry in self.entries.items()}
+            data = {
+                key: entry.get().strip()
+                for key, entry in self.entries.items()
+            }
 
             data["guest_count"] = int(data["guest_count"])
 
             self.service.update_reservation(
-                reservation_id=self.selected_id, **data)
+                reservation_id=self.selected_id, **data
+            )
 
             self.refresh()
-            messagebox.showinfo("Başarılı", "Rezervasyon güncellendi.")
+
+            messagebox.showinfo(
+                "Başarılı", "Rezervasyon güncellendi.", parent=self
+            )
 
         except (HotelError, ValueError) as error:
             self.show_error(error)
@@ -170,25 +218,25 @@ class ReservationsPage(ttk.Frame):
             self.show_error("Bu rezervasyon zaten iptal edilmiş.")
             return
 
-        if messagebox.askyesno("Onay", "Rezervasyon iptal edilsin mi?"):
+        if messagebox.askyesno(
+            "Onay", "Rezervasyon iptal edilsin mi?", parent=self
+        ):
             try:
                 self.service.cancel_reservation(
-                    reservation_id=self.selected_id)
-
+                    reservation_id=self.selected_id
+                )
                 self.refresh()
 
             except (HotelError, ValueError) as error:
                 self.show_error(error)
 
-    # Formu temizle
     def clear(self):
         self.selected_id = None
 
         for entry in self.entries.values():
             entry.delete(0, "end")
 
-        for item in self.table.selection():
-            self.table.selection_remove(item)
+        self.table.selection_remove(*self.table.selection())
 
     def show_all(self):
         self.search_entry.delete(0, "end")

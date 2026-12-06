@@ -12,7 +12,7 @@ class AdminLoginPage(ttk.Frame):
         self.columnconfigure(0, weight=1)
         self.rowconfigure(1, weight=1)
 
-        
+
         header = ttk.Frame(self)
         header.grid(row=0, column=0, sticky="ew")
 
