@@ -1,0 +1,36 @@
+digraph Stayora {
+    graph [label="Uygulamanın genel akışı", labelloc=t, bgcolor="#F4F6F8",
+           fontname="Arial", fontsize=22, fontcolor="#142C3D",
+           pad=0.28, nodesep=0.28, ranksep=0.44, dpi=96];
+    node [shape=box, style="rounded,filled", fillcolor="#FFFFFF",
+          color="#142C3D", fontcolor="#142C3D", fontname="Arial",
+          fontsize=13, margin="0.15,0.10", penwidth=1.35];
+    edge [color="#142C3D", fontcolor="#142C3D", fontname="Arial",
+          fontsize=11, arrowsize=0.72];
+
+    start [shape=oval, fillcolor="#142C3D", fontcolor="#FFFFFF", label="Başla"];
+    startup [label="main.py → App: Tk, tema ve tek HotelService\nAna ekranı aç, mainloop() başlat"];
+    customer [shape=diamond, fillcolor="#D8B98A", label="Müşteri paneli\nseçildi mi?"];
+    admin [shape=diamond, fillcolor="#D8B98A", label="Yönetici girişi\nseçildi mi?"];
+    client [label="show_customer(): yetkiyi kapat\nMüşteri ekranını aç"];
+    login [label="show_admin_login(): yetkiyi kapat\nGiriş ve yetki kontrolü (Şema 06)"];
+    allowed [shape=diamond, fillcolor="#D8B98A", label="Yönetim paneli\naçıldı mı?"];
+    manage [label="Yetkili yönetim işlemleri"];
+    home [label="Ana sayfaya dön / çıkış yap\nshow_home(): yetkiyi kapat"];
+    closed [shape=diamond, fillcolor="#D8B98A", label="Pencere kapatıldı mı?"];
+    end [shape=oval, fillcolor="#142C3D", fontcolor="#FFFFFF", label="Bitiş · olay döngüsü sona erer"];
+    start -> startup -> customer;
+    customer -> client [label="Evet"];
+    customer -> admin [label="Hayır"];
+    admin -> login [label="Evet"];
+    admin -> closed [label="Hayır"];
+    login -> allowed;
+    allowed -> manage [label="Evet"];
+    allowed -> login [label="Hayır · uyarı sonrası tekrar"];
+    allowed -> home [label="Ana sayfa"];
+    client -> home;
+    manage -> home;
+    home -> customer;
+    closed -> end [label="Evet"];
+    closed -> customer [label="Hayır · bekle"];
+}

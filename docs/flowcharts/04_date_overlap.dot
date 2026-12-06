@@ -1,0 +1,34 @@
+digraph Stayora {
+    graph [label="Aktif rezervasyonlarda tarih çakışması", labelloc=t, bgcolor="#F4F6F8",
+           fontname="Arial", fontsize=22, fontcolor="#142C3D",
+           pad=0.28, nodesep=0.28, ranksep=0.44, dpi=96];
+    node [shape=box, style="rounded,filled", fillcolor="#FFFFFF",
+          color="#142C3D", fontcolor="#142C3D", fontname="Arial",
+          fontsize=13, margin="0.15,0.10", penwidth=1.35];
+    edge [color="#142C3D", fontcolor="#142C3D", fontname="Arial",
+          fontsize=11, arrowsize=0.72];
+
+    start [shape=oval, fillcolor="#142C3D", fontcolor="#FFFFFF", label="Başla · yarı açık tarih aralığı [giriş, çıkış)"];
+    valid [shape=diamond, fillcolor="#D8B98A", label="Yeni tarihler geçerli ve\ngiriş < çıkış mı?"];
+    next [shape=diamond, fillcolor="#D8B98A", label="Sırada kayıt var mı?"];
+    candidate [shape=diamond, fillcolor="#D8B98A", label="Aynı oda ve kendi\ngüncelleme kimliği dışında mı?"];
+    active [shape=diamond, fillcolor="#D8B98A", label="Kayıt aktif mi?"];
+    dates [shape=diamond, fillcolor="#D8B98A", label="Eski tarihler\ngeçerli mi?"];
+    overlap [shape=diamond, fillcolor="#D8B98A", label="yeni giriş < eski çıkış VE\neski giriş < yeni çıkış mı?"];
+    fail [shape=oval, fillcolor="#142C3D", fontcolor="#FFFFFF", label="Bitiş · HotelError"];
+    yes [shape=oval, fillcolor="#142C3D", fontcolor="#FFFFFF", label="Bitiş · True: çakışıyor"];
+    no [shape=oval, fillcolor="#142C3D", fontcolor="#FFFFFF", label="Bitiş · False: çakışmıyor"];
+    start -> valid;
+    valid -> next [label="Evet"];
+    valid -> fail [label="Hayır"];
+    next -> candidate [label="Evet"];
+    next -> no [label="Hayır"];
+    candidate -> active [label="Evet"];
+    candidate -> next [label="Hayır · atla"];
+    active -> dates [label="Evet"];
+    active -> next [label="Hayır · atla"];
+    dates -> overlap [label="Evet"];
+    dates -> fail [label="Hayır"];
+    overlap -> yes [label="Evet"];
+    overlap -> next [label="Hayır · sınır eşitliği de burada"];
+}

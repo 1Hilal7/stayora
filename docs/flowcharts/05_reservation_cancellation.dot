@@ -1,0 +1,40 @@
+digraph Stayora {
+    graph [label="Rezervasyon iptali ve geçmiş", labelloc=t, bgcolor="#F4F6F8",
+           fontname="Arial", fontsize=22, fontcolor="#142C3D",
+           pad=0.28, nodesep=0.28, ranksep=0.44, dpi=96];
+    node [shape=box, style="rounded,filled", fillcolor="#FFFFFF",
+          color="#142C3D", fontcolor="#142C3D", fontname="Arial",
+          fontsize=13, margin="0.15,0.10", penwidth=1.35];
+    edge [color="#142C3D", fontcolor="#142C3D", fontname="Arial",
+          fontsize=11, arrowsize=0.72];
+
+    start [shape=oval, fillcolor="#142C3D", fontcolor="#FFFFFF", label="Başla · rezervasyon numarasını gir"];
+    lookup [label="get_reservation(): kimliği doğrula ve kaydı bul"];
+    found [shape=diamond, fillcolor="#D8B98A", label="Sorgu başarılı mı?"];
+    show [label="Rezervasyon ayrıntılarını göster"];
+    active [shape=diamond, fillcolor="#D8B98A", label="Kayıt aktif mi?"];
+    confirm [shape=diamond, fillcolor="#D8B98A", label="Kullanıcı iptali\nonaylıyor mu?"];
+    check [label="cancel_reservation(): kilit içinde\nkimliği tekrar bul, durumu denetle"];
+    eligible [shape=diamond, fillcolor="#D8B98A", label="Kayıt hâlâ\niptal edilebilir mi?"];
+    save [label="Aynı kimlik ve ayrıntılarla durumu cancelled yap\nAday listeyi doğrula ve atomik kaydet"];
+    saved [shape=diamond, fillcolor="#D8B98A", label="Kaydedildi mi?"];
+    history [label="İptal Edildi durumunu göster\nGeçmiş korunur; kayıt uygunluğu engellemez"];
+    error [label="Girdi veya servis hatasını göster"];
+    end [shape=oval, fillcolor="#142C3D", fontcolor="#FFFFFF", label="Bitiş · sorgu ekranı"];
+    start -> lookup -> found;
+    found -> show [label="Evet"];
+    found -> error [label="Hayır"];
+    show -> active;
+    active -> confirm [label="Evet"];
+    active -> end [label="Hayır · iptal düğmesi gizli"];
+    confirm -> check [label="Evet"];
+    confirm -> end [label="Hayır"];
+    check -> eligible;
+    eligible -> save [label="Evet"];
+    eligible -> error [label="Hayır"];
+    save -> saved;
+    saved -> history [label="Evet"];
+    saved -> error [label="Hayır"];
+    history -> end;
+    error -> end;
+}
