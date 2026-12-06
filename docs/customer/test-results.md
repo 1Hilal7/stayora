@@ -5,7 +5,7 @@
 - Dal: `feature/customer`
 - Ortam: Windows, Python 3.13.12
 - Komut: `py -3.13 -m unittest discover -s tests -v`
-- Sonuç: Core güncellemesi alındıktan sonra 95 test geçti.
+- Sonuç: Core güncellemesi alındıktan sonra 96 test geçti.
 - Müşteri arayüzü testlerinde servis veya pencere davranışı gerektiğinde
   `unittest.mock` ile temsil edildi.
 
@@ -26,7 +26,13 @@ bir Stayora kopyasında yapıldı.
 | Bulunmayan rezervasyon | Geçersiz bir rezervasyon numarasıyla sorguda kayıt bulunamadığı bildirildi. |
 | Kapasite sınırı | İki kişilik oda için üç kişi girildiğinde kapasite uyarısı gösterildi. |
 
-## Görünüm ve erişim
+## Son inceleme kontrolleri
 
-Küçük pencerede menü ve rezervasyon formunda taşma gözlenmedi.
-Tab ile odak geçişi doğrulanmadı.
+| Senaryo | Gözlenen sonuç |
+| --- | --- |
+| Rezervasyondan sonra aramaya dönüş | Önceki tablo ve seçim düğmesi gizlendi. Arama alanları dolu kaldı. |
+| İptalden sonra aramaya dönüş | Önceki sonuç gizlendi. Yeniden arandığında 101 numaralı oda listelendi. |
+| HotelError gösterimi | Bulunmayan rezervasyonun servis mesajı ayrı bir hata penceresinde göründü. |
+| Regresyon testi | Geçersiz kılınan sonuç ekran yeniden açıldığında geri gelmedi. |
+| Tab ve odak | Rezervasyon formunda Tab geçişi çalıştı. Fiyatı Gör düğmesinde odak çerçevesi görüldü. |
+| Küçük pencere | Arama alanları, sonuç tablosu ve oda seçim düğmesi erişilebilir kaldı. |

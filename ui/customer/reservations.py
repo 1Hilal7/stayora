@@ -6,9 +6,10 @@ from core.exceptions import HotelError
 class ReservationLookupPage(ttk.Frame):
     """Show reservation details and allow cancellation of an active booking."""
 
-    def __init__(self, parent, service):
+    def __init__(self, parent, service, on_availability_changed):
         super().__init__(parent, padding=16)
         self.service = service
+        self.on_availability_changed = on_availability_changed
         self.active_reservation_id = None
         self.columnconfigure(0, weight=1)
 
@@ -63,7 +64,7 @@ class ReservationLookupPage(ttk.Frame):
             )
             return
         except HotelError as error:
-            self.status.configure(text=str(error))
+            messagebox.showerror("İşlem tamamlanamadı", str(error), parent=self)
             return
 
         self.show_reservation(reservation)
@@ -128,8 +129,9 @@ class ReservationLookupPage(ttk.Frame):
             self.status.configure(text="Rezervasyon iptali geliştirme aşamasında.")
             return
         except HotelError as error:
-            self.status.configure(text=str(error))
+            messagebox.showerror("İşlem tamamlanamadı", str(error), parent=self)
             return
 
+        self.on_availability_changed()
         self.show_reservation(reservation)
         self.status.configure(text="Rezervasyon iptal edildi.")

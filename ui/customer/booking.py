@@ -2,13 +2,13 @@ from tkinter import StringVar, messagebox, ttk
 
 from core.exceptions import HotelError
 
-
 class BookingPage(ttk.Frame):
     """Collect the information needed for a reservation."""
 
-    def __init__(self, parent, service):
+    def __init__(self, parent, service, on_availability_changed):
         super().__init__(parent, padding=16)
         self.service = service
+        self.on_availability_changed = on_availability_changed
         self.columnconfigure(1, weight=1)
         self.entries = {}
 
@@ -60,9 +60,7 @@ class BookingPage(ttk.Frame):
         ).grid(row=1, column=1, sticky="w", padx=(8, 0), pady=(8, 0))
 
         self.result_summary = ttk.Label(self.result, justify="left")
-        self.result_summary.grid(
-            row=2, column=0, columnspan=2, sticky="w", pady=(8, 0)
-        )
+        self.result_summary.grid(row=2, column=0, columnspan=2, sticky="w", pady=(8, 0))
 
     def prefill_stay(self, room_number, check_in, check_out, guest_count):
         stay_details = {
@@ -92,9 +90,7 @@ class BookingPage(ttk.Frame):
             if guest_count < 1:
                 raise ValueError
         except ValueError:
-            self.status.configure(
-                text="Kişi sayısını pozitif tam sayı olarak girin."
-            )
+            self.status.configure(text="Kişi sayısını pozitif tam sayı olarak girin.")
             return
 
         try:
@@ -108,7 +104,7 @@ class BookingPage(ttk.Frame):
             self.status.configure(text="Fiyat ön izlemesi geliştirme aşamasında.")
             return
         except HotelError as error:
-            self.status.configure(text=str(error))
+            messagebox.showerror("İşlem tamamlanamadı", str(error), parent=self)
             return
 
         separators = str.maketrans(",.", ".,")
@@ -122,7 +118,6 @@ class BookingPage(ttk.Frame):
             f"Gecelik fiyat: {nightly_price} TL\n"
             f"Toplam: {total_price} TL"
         )
-
         guest_details = {
             "first_name": self.entries["first_name"].get().strip(),
             "last_name": self.entries["last_name"].get().strip(),
@@ -157,15 +152,16 @@ class BookingPage(ttk.Frame):
             self.status.configure(text="Rezervasyon kaydı geliştirme aşamasında.")
             return
         except HotelError as error:
-            self.status.configure(text=str(error))
+            messagebox.showerror("İşlem tamamlanamadı", str(error), parent=self)
             return
 
+        self.on_availability_changed()
         for entry in self.entries.values():
             entry.delete(0, "end")
-
         self.status.configure(
             text=f"Rezervasyon numaranız: {reservation['reservation_id']}"
         )
+
         self.show_reservation_result(reservation["reservation_id"], summary)
 
     def show_reservation_result(self, reservation_id, summary):

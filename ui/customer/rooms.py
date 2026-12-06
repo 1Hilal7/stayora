@@ -1,6 +1,5 @@
 from datetime import date
-from tkinter import ttk
-
+from tkinter import messagebox, ttk
 from core.exceptions import HotelError
 
 
@@ -39,7 +38,6 @@ class RoomsPage(ttk.Frame):
             yscrollcommand=vertical_scroll.set,
             xscrollcommand=horizontal_scroll.set,
         )
-
         self.status = ttk.Label(self)
         self.status.grid(row=2, column=0, sticky="w", pady=(8, 0))
 
@@ -54,7 +52,7 @@ class RoomsPage(ttk.Frame):
             self.status.configure(text="Oda listeleme geliştirme aşamasında.")
             return
         except HotelError as error:
-            self.status.configure(text=str(error))
+            messagebox.showerror("İşlem tamamlanamadı", str(error), parent=self)
             return
 
         self.show_rooms(rooms)
@@ -84,8 +82,6 @@ class RoomsPage(ttk.Frame):
                     f"{nightly_price} TL",
                 ),
             )
-
-
 class RoomSearchPage(ttk.Frame):
     """Collect the dates and guest count for a room search."""
 
@@ -117,7 +113,6 @@ class RoomSearchPage(ttk.Frame):
         self.guest_count_entry.grid(
             row=1, column=2, sticky="w", pady=(8, 0)
         )
-
         ttk.Button(
             self,
             text="Oda Ara",
@@ -129,11 +124,9 @@ class RoomSearchPage(ttk.Frame):
         self.search_status.grid(
             row=2, column=0, columnspan=4, sticky="w", pady=(16, 0)
         )
-
         self.columnconfigure(4, weight=1)
         self.rowconfigure(3, weight=1)
         self.results = RoomsPage(self, service)
-
         self.reserve_button = ttk.Button(
             self,
             text="Seçilen Odayla Devam Et",
@@ -145,7 +138,6 @@ class RoomSearchPage(ttk.Frame):
         self.results.grid_remove()
         self.reserve_button.grid_remove()
         self.search_status.configure(text="")
-
         check_in_text = self.check_in_entry.get().strip()
         check_out_text = self.check_out_entry.get().strip()
 
@@ -186,12 +178,10 @@ class RoomSearchPage(ttk.Frame):
                 guest_count=guest_count,
             )
         except NotImplementedError:
-            self.search_status.configure(
-                text="Uygun oda arama geliştirme aşamasında."
-            )
+            self.search_status.configure(text="Uygun oda arama geliştirme aşamasında.")
             return
         except HotelError as error:
-            self.search_status.configure(text=str(error))
+            messagebox.showerror("İşlem tamamlanamadı", str(error), parent=self)
             return
 
         for row_id in self.results.table.get_children():
@@ -201,7 +191,6 @@ class RoomSearchPage(ttk.Frame):
         self.results.grid(
             row=3, column=0, columnspan=5, sticky="nsew", pady=(16, 0)
         )
-
         if rooms:
             self.result_rooms = rooms
             self.result_stay = (
@@ -210,6 +199,22 @@ class RoomSearchPage(ttk.Frame):
                 guest_count,
             )
             self.reserve_button.grid(row=4, column=0, columnspan=5, sticky="w")
+
+    def invalidate_results(self):
+        had_results = bool(self.results.winfo_manager())
+
+        for row_id in self.results.table.get_children():
+            self.results.table.delete(row_id)
+
+        self.results.grid_remove()
+        self.reserve_button.grid_remove()
+        self.result_rooms = []
+        self.result_stay = None
+
+        if had_results:
+            self.search_status.configure(
+                text="Uygun odaları görmek için yeniden arayın."
+            )
 
     def reserve_selected_room(self):
         selected_rows = self.results.table.selection()

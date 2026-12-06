@@ -61,11 +61,14 @@ class CustomerPanel(ttk.Frame):
         self.page_title.grid(row=2, column=0, sticky="w")
 
         self.rooms_page = RoomsPage(self, service)
-        self.booking_page = BookingPage(self, service)
         self.room_search_page = RoomSearchPage(
             self, service, self.open_booking_for_room
         )
-        self.reservation_lookup_page = ReservationLookupPage(self, service)
+        invalidate_search = self.room_search_page.invalidate_results
+        self.booking_page = BookingPage(self, service, invalidate_search)
+        self.reservation_lookup_page = ReservationLookupPage(
+            self, service, invalidate_search
+        )
 
         self.show_page("Odalar")
 

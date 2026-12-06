@@ -7,8 +7,8 @@ from unittest.mock import Mock, create_autospec, patch
 from core.hotel_service import HotelService
 from ui.customer.booking import BookingPage
 from ui.customer.panel import CustomerPanel
-from ui.customer.rooms import RoomSearchPage, RoomsPage
 from ui.customer.reservations import ReservationLookupPage
+from ui.customer.rooms import RoomSearchPage, RoomsPage
 
 
 class CustomerBootstrapTests(unittest.TestCase):
@@ -120,6 +120,47 @@ class RoomSearchTests(unittest.TestCase):
                 message = page.search_status.configure.call_args.kwargs["text"]
                 self.assertIn(expected_message, message)
 
+    def test_reopening_search_does_not_restore_invalidated_results(self):
+        search = SimpleNamespace(
+            results=Mock(),
+            reserve_button=Mock(),
+            search_status=Mock(),
+            result_rooms=[{"room_number": "101"}],
+            result_stay=("2027-01-10", "2027-01-12", 2),
+            check_in_entry=Mock(),
+            check_out_entry=Mock(),
+            guest_count_entry=Mock(),
+            grid_remove=Mock(),
+            grid=Mock(),
+        )
+        search.results.winfo_manager.return_value = "grid"
+        search.results.table.get_children.return_value = ("room-row",)
+
+        panel = SimpleNamespace(
+            page_title=Mock(),
+            rooms_page=Mock(),
+            room_search_page=search,
+            booking_page=Mock(),
+            reservation_lookup_page=Mock(),
+        )
+
+        RoomSearchPage.invalidate_results(search)
+        CustomerPanel.show_page(panel, "Uygun Oda Ara")
+
+        search.grid.assert_called_once()
+        search.results.table.delete.assert_called_once_with("room-row")
+        search.results.grid_remove.assert_called_once()
+        search.reserve_button.grid_remove.assert_called_once()
+        search.results.grid.assert_not_called()
+        search.reserve_button.grid.assert_not_called()
+        self.assertEqual(search.result_rooms, [])
+        self.assertIsNone(search.result_stay)
+
+        for entry in (
+            search.check_in_entry, search.check_out_entry, search.guest_count_entry
+        ):
+            entry.delete.assert_not_called()
+
 
 class BookingTests(unittest.TestCase):
     def test_only_confirmed_quote_creates_reservation(self):
@@ -154,6 +195,7 @@ class BookingTests(unittest.TestCase):
                 }
                 page = SimpleNamespace(
                     service=service,
+                    on_availability_changed=Mock(),
                     entries={
                         key: Mock(**{"get.return_value": value})
                         for key, value in form_values.items()
@@ -172,6 +214,7 @@ class BookingTests(unittest.TestCase):
                 confirm.assert_called_once()
 
                 if confirmed:
+                    page.on_availability_changed.assert_called_once_with()
                     service.create_reservation.assert_called_once_with(
                         **reservation_details
                     )
@@ -183,9 +226,11 @@ class BookingTests(unittest.TestCase):
                     self.assertEqual(result_id, "ST-AB12CD34")
                     self.assertIn("Toplam: 3.000,00 TL", summary)
                 else:
+                    page.on_availability_changed.assert_not_called()
                     service.create_reservation.assert_not_called()
                     page.entries["room_number"].delete.assert_not_called()
                     page.show_reservation_result.assert_not_called()
+
 
 class ReservationLookupTests(unittest.TestCase):
     def test_lookup_and_cancel_only_after_confirmation(self):
@@ -216,6 +261,7 @@ class ReservationLookupTests(unittest.TestCase):
                 }
                 page = SimpleNamespace(
                     service=service,
+                    on_availability_changed=Mock(),
                     reservation_number_entry=Mock(
                         **{"get.return_value": " ST-AB12CD34 "}
                     ),
@@ -244,6 +290,7 @@ class ReservationLookupTests(unittest.TestCase):
                     ReservationLookupPage.cancel_reservation(page)
 
                 if confirmed:
+                    page.on_availability_changed.assert_called_once_with()
                     service.cancel_reservation.assert_called_once_with(
                         reservation_id="ST-AB12CD34"
                     )
@@ -253,5 +300,6 @@ class ReservationLookupTests(unittest.TestCase):
                     self.assertIsNone(page.active_reservation_id)
                     self.assertEqual(page.cancel_button.grid_remove.call_count, 2)
                 else:
+                    page.on_availability_changed.assert_not_called()
                     service.cancel_reservation.assert_not_called()
                     self.assertEqual(page.active_reservation_id, "ST-AB12CD34")

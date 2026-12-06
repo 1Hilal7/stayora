@@ -51,10 +51,20 @@ tarihler için yeniden uygun hâle gelir.
 
 ## Doğrulama
 
-Core güncellemesinden sonra Windows üzerinde Python 3.13.12 ile 95 otomatik
+Core güncellemesinden sonra Windows üzerinde Python 3.13.12 ile 96 otomatik
 test geçti. Oda arama, rezervasyon oluşturma, sorgulama, iptal ve veri kalıcılığı
 geçici bir proje kopyasında gerçek Core ile ayrıca denendi.
 Ayrıntılar [test sonuçları dosyasında](test-results.md) yer alıyor.
+
+## Son inceleme düzeltmeleri
+
+Başarılı rezervasyon veya iptalden sonra önceki arama sonuçları ve oda seçim
+düğmesi gizlenir. Tarih ve kişi sayısı alanları korunur. Kullanıcı yeniden
+arama yaptığında sonuçlar güncel Core verisiyle oluşturulur.
+
+Core tarafından iletilen `HotelError` açıklamaları bir hata penceresinde
+gösterilir. Rezervasyon formunun Tab sırası, Fiyatı Gör düğmesinin odak
+çerçevesi ve küçük pencerede arama ekranına erişim uygulamada kontrol edildi.
 
 ## Akış şemaları
 
