@@ -15,6 +15,7 @@ from core.exceptions import HotelError
 from core.hotel_service import HotelService
 from core.models import Reservation, Room
 from core.repository import JsonRepository
+from ui.theme import COLORS, apply_theme
 
 
 class CoreBootstrapTests(unittest.TestCase):
@@ -85,6 +86,50 @@ class CoreBootstrapTests(unittest.TestCase):
         page_class.assert_called_once_with(app.container, app, app.service)
         self.assertIs(app.page, page_class.return_value)
         app.page.grid.assert_called_once_with(sticky="nsew")
+
+
+class SharedUiTests(unittest.TestCase):
+    def test_home_builds_both_entry_actions_in_focus_order(self):
+        app = Mock()
+        with (
+            patch("ui.home.ttk.Frame.__init__", return_value=None),
+            patch.object(HomePage, "columnconfigure"),
+            patch.object(HomePage, "rowconfigure"),
+            patch("ui.home.ttk.Frame"),
+            patch("ui.home.ttk.Label"),
+            patch("ui.home.ttk.Button") as button,
+            patch("ui.home.Canvas") as canvas,
+        ):
+            HomePage(Mock(), app, Mock())
+
+        customer, admin = [call.kwargs for call in button.call_args_list]
+        self.assertEqual(customer["text"], "Müşteri panelini aç")
+        self.assertEqual(admin["text"], "Yönetici girişi")
+        customer["command"]()
+        admin["command"]()
+        app.show_customer.assert_called_once_with()
+        app.show_admin_login.assert_called_once_with()
+        self.assertFalse(canvas.call_args.kwargs["takefocus"])
+        canvas.return_value.create_line.assert_called()
+
+    def test_theme_retains_panel_style_sizes_and_maps_focus(self):
+        root = Mock()
+        with patch("ui.theme.ttk.Style") as create_style:
+            apply_theme(root)
+
+        style = create_style.return_value
+        style.theme_use.assert_called_once_with("clam")
+        settings = {call.args[0]: call.kwargs for call in style.configure.call_args_list}
+        states = {call.args[0]: call.kwargs for call in style.map.call_args_list}
+        self.assertEqual(settings["Title.TLabel"]["font"], ("TkDefaultFont", 26, "bold"))
+        self.assertEqual(settings["App.Treeview"]["rowheight"], 32)
+        for name in ("Primary.TButton", "Secondary.TButton", "Danger.TButton"):
+            with self.subTest(style=name):
+                self.assertEqual(settings[name]["padding"], (16, 8))
+                self.assertEqual([state for state, _ in states[name]["background"]],
+                                 ["disabled", "pressed", "active"])
+                self.assertIn(("focus", settings[name]["focuscolor"]), states[name]["bordercolor"])
+        self.assertEqual(states["App.Treeview"]["foreground"], [("selected", COLORS["surface"])])
 
 
 class CoreModelTests(unittest.TestCase):
