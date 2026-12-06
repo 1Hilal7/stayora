@@ -20,7 +20,10 @@ class HotelService:
     def _load_state(self):
         with self._state_lock:
             if self._state is None:
-                self._state = self.repository.load()
+                rooms, reservations = self.repository.load()
+                # Reports can still inspect legacy overlapping stays. Writes reject them.
+                self._validate_state(rooms, reservations, check_overlaps=False)
+                self._state = rooms, reservations
             return self._state
 
     def list_rooms(self):
@@ -149,17 +152,20 @@ class HotelService:
         return number
 
     def _save_state(self, rooms, reservations):
-        self._validate_candidate(rooms, reservations)
+        self._validate_state(rooms, reservations)
         self.repository.save(rooms, reservations)
         self._state = rooms, reservations
 
-    def _validate_candidate(self, rooms, reservations):
+    def _validate_state(self, rooms, reservations, *, check_overlaps=True):
         room_by_number = {}
         for room in rooms:
             number = validators.validate_room_number(room.room_number)
+            if number != room.room_number:
+                raise HotelError("Kayıtlı oda numarasının başında veya sonunda boşluk olamaz.")
             if number in room_by_number:
                 raise HotelError("Oda numarası benzersiz olmalıdır.")
-            validators.validate_room_type(room.room_type)
+            if validators.validate_room_type(room.room_type) != room.room_type:
+                raise HotelError("Kayıtlı oda tipi sözleşmedeki biçimde olmalıdır.")
             validators.validate_room_capacity(room.capacity)
             self._json_price(validators.validate_nightly_price(room.nightly_price))
             room_by_number[number] = room
@@ -168,11 +174,15 @@ class HotelService:
         active_dates = {}
         for reservation in reservations:
             reservation_id = validators.validate_reservation_id(reservation.reservation_id)
+            if reservation_id != reservation.reservation_id:
+                raise HotelError("Kayıtlı rezervasyon kimliğinin başında veya sonunda boşluk olamaz.")
             if reservation_id in reservation_ids:
                 raise HotelError("Rezervasyon kimliği benzersiz olmalıdır.")
             reservation_ids.add(reservation_id)
             self._validate_reservation(reservation, room_by_number, active_dates)
 
+        if not check_overlaps:
+            return
         for ranges in active_dates.values():
             ranges.sort()
             for (start, end), (next_start, next_end) in zip(ranges, ranges[1:]):
@@ -184,10 +194,17 @@ class HotelService:
         validators.validate_last_name(reservation.last_name)
         validators.normalize_phone(reservation.phone)
         number = validators.validate_room_number(reservation.room_number)
-        validators.validate_room_type(reservation.room_type)
+        if number != reservation.room_number:
+            raise HotelError("Kayıtlı rezervasyonun oda numarası geçersiz.")
+        if validators.validate_room_type(reservation.room_type) != reservation.room_type:
+            raise HotelError("Kayıtlı rezervasyonun oda tipi geçersiz.")
         status = validators.validate_reservation_status(reservation.status)
+        if status != reservation.status:
+            raise HotelError("Kayıtlı rezervasyonun durumu geçersiz.")
         guests = validators.validate_guest_count(reservation.guest_count)
         start, end = validators.validate_date_range(reservation.check_in, reservation.check_out)
+        if (start.isoformat(), end.isoformat()) != (reservation.check_in, reservation.check_out):
+            raise HotelError("Kayıtlı rezervasyon tarihleri YYYY-MM-DD biçiminde olmalıdır.")
         nights = (end - start).days
         if reservation.nights != nights:
             raise HotelError("Rezervasyonun gece sayısı tarih aralığıyla uyuşmuyor.")

@@ -2,6 +2,7 @@ import json
 import math
 import os
 from dataclasses import fields
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -44,13 +45,38 @@ class JsonRepository:
     def _read(self) -> tuple[list[Room], list[Reservation]]:
         try:
             content = self.path.read_text(encoding="utf-8")
-            return self._decode(json.loads(content))
+            data = json.loads(
+                content, parse_float=self._parse_float, object_pairs_hook=self._unique_object
+            )
+            return self._decode(data)
         except FileNotFoundError:
             raise
         except OSError as error:
             raise HotelError(f"Otel veri dosyası okunamadı: {error}") from error
         except (ValueError, RecursionError) as error:
             raise HotelError(f"Otel veri dosyası geçersiz: {error}") from error
+
+    @staticmethod
+    def _parse_float(text: str) -> float:
+        number = float(text)
+        # Non-finite values are rejected with field context by _decode_records.
+        if math.isfinite(number):
+            try:
+                original = Decimal(text)
+            except InvalidOperation as error:
+                raise ValueError("JSON sayısı güvenli biçimde okunamıyor.") from error
+            if Decimal(str(number)) != original:
+                raise ValueError("JSON sayısı hassasiyet kaybı olmadan okunamıyor.")
+        return number
+
+    @staticmethod
+    def _unique_object(pairs) -> dict:
+        result = {}
+        for name, value in pairs:
+            if name in result:
+                raise ValueError(f"JSON nesnesinde yinelenen alan var: {name}")
+            result[name] = value
+        return result
 
     @staticmethod
     def _decode(data: object) -> tuple[list[Room], list[Reservation]]:
