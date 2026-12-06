@@ -1,0 +1,44 @@
+digraph Stayora {
+    graph [label="Rezervasyon oluşturma", labelloc=t, bgcolor="#F4F6F8",
+           fontname="Arial", fontsize=22, fontcolor="#142C3D",
+           pad=0.28, nodesep=0.28, ranksep=0.44, dpi=96];
+    node [shape=box, style="rounded,filled", fillcolor="#FFFFFF",
+          color="#142C3D", fontcolor="#142C3D", fontname="Arial",
+          fontsize=13, margin="0.15,0.10", penwidth=1.35];
+    edge [color="#142C3D", fontcolor="#142C3D", fontname="Arial",
+          fontsize=11, arrowsize=0.72];
+
+    start [shape=oval, fillcolor="#142C3D", fontcolor="#FFFFFF", label="Başla · Fiyatı Gör"];
+    valid [shape=diamond, fillcolor="#D8B98A", label="Oda ve tarihler girilmiş,\nkişi sayısı pozitif tamsayı mı?"];
+    quote [label="quote_reservation(): tarih, oda, kapasite ve çakışmayı denetle;\ngece sayısını ve toplam tutarı hesapla"];
+    quoted [shape=diamond, fillcolor="#D8B98A", label="Teklif alındı mı?"];
+    details [shape=diamond, fillcolor="#D8B98A", label="Ad, soyad ve\ntelefon girilmiş mi?"];
+    preview [label="Teklifi göster, eksik bilgileri iste"];
+    confirm [shape=diamond, fillcolor="#D8B98A", label="Teklifi göster:\nkullanıcı onayladı mı?"];
+    create [label="create_reservation(): müşteri bilgilerini doğrula;\nkilit içinde uygunluğu ve fiyatı yeniden hesapla"];
+    ready [shape=diamond, fillcolor="#D8B98A", label="Doğrulama başarılı mı?"];
+    save [label="Benzersiz ST- kimliği üret; aktif kayıt adayı oluştur\nve JSON'u atomik kaydet"];
+    saved [shape=diamond, fillcolor="#D8B98A", label="Kaydedildi mi?"];
+    show [label="Formu temizle, rezervasyon kimliğini ve özeti göster"];
+    error [label="Hata mesajını göster, form bilgilerini koru"];
+    end [shape=oval, fillcolor="#142C3D", fontcolor="#FFFFFF", label="Bitiş"];
+    start -> valid;
+    valid -> quote [label="Evet"];
+    valid -> error [label="Hayır"];
+    quote -> quoted;
+    quoted -> details [label="Evet"];
+    quoted -> error [label="Hayır"];
+    details -> confirm [label="Evet"];
+    details -> preview [label="Hayır"];
+    confirm -> create [label="Evet"];
+    confirm -> end [label="Hayır · kayıt yok"];
+    create -> ready;
+    ready -> save [label="Evet"];
+    ready -> error [label="Hayır"];
+    save -> saved;
+    saved -> show [label="Evet"];
+    saved -> error [label="Hayır"];
+    preview -> end;
+    error -> end;
+    show -> end;
+}

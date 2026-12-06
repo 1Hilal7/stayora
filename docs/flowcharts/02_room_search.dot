@@ -1,0 +1,43 @@
+digraph Stayora {
+    graph [label="Uygun oda arama", labelloc=t, bgcolor="#F4F6F8",
+           fontname="Arial", fontsize=22, fontcolor="#142C3D",
+           pad=0.28, nodesep=0.28, ranksep=0.44, dpi=96];
+    node [shape=box, style="rounded,filled", fillcolor="#FFFFFF",
+          color="#142C3D", fontcolor="#142C3D", fontname="Arial",
+          fontsize=13, margin="0.15,0.10", penwidth=1.35];
+    edge [color="#142C3D", fontcolor="#142C3D", fontname="Arial",
+          fontsize=11, arrowsize=0.72];
+
+    start [shape=oval, fillcolor="#142C3D", fontcolor="#FFFFFF", label="Başla · arama formu"];
+    input [label="Giriş, çıkış ve kişi sayısını al"];
+    valid [shape=diamond, fillcolor="#D8B98A", label="ISO tarih, giriş < çıkış\nve pozitif tamsayı geçerli mi?"];
+    load [label="find_available_rooms(): girdileri doğrula,\noda ve rezervasyonları yükle"];
+    loaded [shape=diamond, fillcolor="#D8B98A", label="Servis işlemi\nbaşarılı mı?"];
+    iterate [shape=diamond, fillcolor="#D8B98A", label="Sırada oda var mı?"];
+    capacity [shape=diamond, fillcolor="#D8B98A", label="Kapasite ≥ kişi sayısı mı?"];
+    conflict [shape=diamond, fillcolor="#D8B98A", label="Aktif çakışma var mı?\n(Şema 04)"];
+    include [label="Oda sözlüğünü sonuca ekle"];
+    results [shape=diamond, fillcolor="#D8B98A", label="Sonuç listesi dolu mu?"];
+    show [label="Listele; oda seçilirse bilgileri forma aktar"];
+    empty [label="Uygun oda bulunamadı mesajını göster"];
+    error [label="Girdi uyarısını veya HotelError mesajını göster"];
+    end [shape=oval, fillcolor="#142C3D", fontcolor="#FFFFFF", label="Bitiş · arama sonucu"];
+    start -> input -> valid;
+    valid -> load [label="Evet"];
+    valid -> error [label="Hayır"];
+    load -> loaded;
+    loaded -> iterate [label="Evet"];
+    loaded -> error [label="Hayır"];
+    iterate -> capacity [label="Evet"];
+    iterate -> results [label="Hayır"];
+    capacity -> conflict [label="Evet"];
+    capacity -> iterate [label="Hayır · atla"];
+    conflict -> iterate [label="Evet · atla"];
+    conflict -> include [label="Hayır"];
+    include -> iterate;
+    results -> show [label="Evet"];
+    results -> empty [label="Hayır"];
+    show -> end;
+    empty -> end;
+    error -> end;
+}

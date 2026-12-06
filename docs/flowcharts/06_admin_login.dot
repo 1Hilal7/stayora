@@ -1,0 +1,38 @@
+digraph Stayora {
+    graph [label="Yönetici girişi ve yetkilendirme", labelloc=t, bgcolor="#F4F6F8",
+           fontname="Arial", fontsize=22, fontcolor="#142C3D",
+           pad=0.28, nodesep=0.28, ranksep=0.44, dpi=96];
+    node [shape=box, style="rounded,filled", fillcolor="#FFFFFF",
+          color="#142C3D", fontcolor="#142C3D", fontname="Arial",
+          fontsize=13, margin="0.15,0.10", penwidth=1.35];
+    edge [color="#142C3D", fontcolor="#142C3D", fontname="Arial",
+          fontsize=11, arrowsize=0.72];
+
+    start [shape=oval, fillcolor="#142C3D", fontcolor="#FFFFFF", label="Başla · yönetici girişi"];
+    enter [label="Kullanıcı adı ve maskeli parolayı al\nHotelService.login() çağır"];
+    credentials [shape=diamond, fillcolor="#D8B98A", label="Demo bilgiler\neşleşiyor mu?"];
+    failed [label="Yetkiyi kapat, giriş hatasını göster"];
+    enabled [label="Oturum yetkisini aç ve App.show_admin() çağır"];
+    route [shape=diamond, fillcolor="#D8B98A", label="is_admin() doğru mu?"];
+    panel [label="Yönetim panelini aç"];
+    action [shape=diamond, fillcolor="#D8B98A", label="Yönetim çağrısında\n_require_admin() geçildi mi?"];
+    run [label="Yetkili işleme devam et"];
+    denied [label="HotelError: yönetici girişi gerekli"];
+    leave [label="Çıkış / ana sayfa: logout() ile yetkiyi kapat"];
+    end [shape=oval, fillcolor="#142C3D", fontcolor="#FFFFFF", label="Bitiş · ana ekran"];
+    start -> enter -> credentials;
+    credentials -> enabled [label="Evet"];
+    credentials -> failed [label="Hayır"];
+    failed -> enter [label="Tekrar dene"];
+    failed -> leave [label="Ana sayfa"];
+    enabled -> route;
+    route -> panel [label="Evet"];
+    route -> enter [label="Hayır · girişe yönlendir"];
+    panel -> action [label="Yönetim işlemi"];
+    panel -> leave [label="Oturumu kapat"];
+    action -> run [label="Evet"];
+    action -> denied [label="Hayır"];
+    run -> panel;
+    denied -> panel;
+    leave -> end;
+}
