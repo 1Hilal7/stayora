@@ -1,31 +1,216 @@
+from dataclasses import replace
+from decimal import Context, Decimal
+from math import isfinite
+from threading import RLock
+from uuid import uuid4
+
+from core import validators
 from core.exceptions import HotelError
+from core.models import Reservation
 from core.repository import JsonRepository
 
 
 class HotelService:
-    def __init__(self):
-        self.repository = JsonRepository()
+    def __init__(self, repository: JsonRepository | None = None):
+        self.repository = repository if repository is not None else JsonRepository()
         self._admin = False
+        self._state = None
+        self._state_lock = RLock()
+
+    def _load_state(self):
+        with self._state_lock:
+            if self._state is None:
+                self._state = self.repository.load()
+            return self._state
 
     def list_rooms(self):
-        raise NotImplementedError
+        rooms, _ = self._load_state()
+        return [room.to_dict() for room in rooms]
 
     def find_available_rooms(self, check_in, check_out, guest_count):
-        raise NotImplementedError
+        start, end = validators.validate_date_range(check_in, check_out)
+        guests = validators.validate_guest_count(guest_count)
+        rooms, reservations = self._load_state()
+        return [
+            room.to_dict()
+            for room in rooms
+            if validators.validate_room_capacity(room.capacity) >= guests
+            and not self._has_overlap(reservations, room.room_number, start, end)
+        ]
 
     def quote_reservation(self, room_number, check_in, check_out, guest_count):
-        raise NotImplementedError
+        room_number = validators.validate_room_number(room_number)
+        start, end = validators.validate_date_range(check_in, check_out)
+        rooms, reservations = self._load_state()
+        room = next((room for room in rooms if room.room_number == room_number), None)
+        if room is None:
+            raise HotelError("Oda bulunamadı.")
+
+        validators.validate_guest_capacity(guest_count, room.capacity)
+        if self._has_overlap(reservations, room_number, start, end):
+            raise HotelError("Oda seçilen tarihlerde uygun değil.")
+
+        nights = (end - start).days
+        price = validators.validate_nightly_price(room.nightly_price)
+        nightly_price = self._json_price(price)
+        return {
+            "room_number": room_number,
+            "room_type": validators.validate_room_type(room.room_type),
+            "check_in": start.isoformat(),
+            "check_out": end.isoformat(),
+            "guest_count": guest_count,
+            "nights": nights,
+            "nightly_price": nightly_price,
+            "total_price": self._json_price(self._total_price(price, nights)),
+        }
 
     def create_reservation(
         self, first_name, last_name, phone, room_number, check_in, check_out, guest_count
     ):
-        raise NotImplementedError
+        first_name = validators.validate_first_name(first_name)
+        last_name = validators.validate_last_name(last_name)
+        phone = validators.normalize_phone(phone)
+
+        with self._state_lock:
+            quote = self.quote_reservation(room_number, check_in, check_out, guest_count)
+            rooms, reservations = self._load_state()
+            existing_ids = {reservation.reservation_id for reservation in reservations}
+            reservation_id = self._new_reservation_id(existing_ids)
+            reservation = Reservation.from_dict({
+                **quote,
+                "reservation_id": reservation_id,
+                "first_name": first_name,
+                "last_name": last_name,
+                "phone": phone,
+                "status": "active",
+            })
+            self._save_state(rooms, [*reservations, reservation])
+            return reservation.to_dict()
 
     def get_reservation(self, reservation_id):
-        raise NotImplementedError
+        reservation_id = validators.validate_reservation_id(reservation_id)
+        _, reservations = self._load_state()
+        index = self._reservation_index(reservations, reservation_id)
+        return reservations[index].to_dict()
 
     def cancel_reservation(self, reservation_id):
-        raise NotImplementedError
+        reservation_id = validators.validate_reservation_id(reservation_id)
+        with self._state_lock:
+            rooms, reservations = self._load_state()
+            index = self._reservation_index(reservations, reservation_id)
+            current = reservations[index]
+            if validators.validate_reservation_status(current.status) == "cancelled":
+                raise HotelError("Rezervasyon zaten iptal edilmiş.")
+
+            cancelled = replace(current, status="cancelled")
+            updated_reservations = reservations.copy()
+            updated_reservations[index] = cancelled
+            self._save_state(rooms, updated_reservations)
+            return cancelled.to_dict()
+
+    @staticmethod
+    def _reservation_index(reservations, reservation_id):
+        for index, reservation in enumerate(reservations):
+            if reservation.reservation_id == reservation_id:
+                return index
+        raise HotelError("Rezervasyon bulunamadı.")
+
+    @staticmethod
+    def _new_reservation_id(existing_ids):
+        while True:
+            reservation_id = f"ST-{uuid4().hex[:8].upper()}"
+            if reservation_id not in existing_ids:
+                return reservation_id
+
+    @staticmethod
+    def _dates_overlap(start, end, existing_start, existing_end):
+        return start < existing_end and existing_start < end
+
+    def _has_overlap(self, reservations, room_number, start, end, exclude_id=None):
+        for reservation in reservations:
+            if reservation.room_number != room_number or reservation.reservation_id == exclude_id:
+                continue
+            if validators.validate_reservation_status(reservation.status) == "active":
+                existing_start, existing_end = validators.validate_date_range(
+                    reservation.check_in, reservation.check_out
+                )
+                if self._dates_overlap(start, end, existing_start, existing_end):
+                    return True
+        return False
+
+    @staticmethod
+    def _total_price(price, nights):
+        # The product needs at most the sum of the operand digit counts.
+        precision = len(price.as_tuple().digits) + len(str(nights))
+        return Context(prec=precision).multiply(price, nights)
+
+    @staticmethod
+    def _json_price(price):
+        try:
+            number = float(price)
+        except (OverflowError, ValueError) as error:
+            raise HotelError("Fiyat JSON sayısı olarak güvenli biçimde saklanamıyor.") from error
+        if not isfinite(number) or Decimal(str(number)) != price:
+            raise HotelError("Fiyat JSON sayısı olarak güvenli biçimde saklanamıyor.")
+        return number
+
+    def _save_state(self, rooms, reservations):
+        self._validate_candidate(rooms, reservations)
+        self.repository.save(rooms, reservations)
+        self._state = rooms, reservations
+
+    def _validate_candidate(self, rooms, reservations):
+        room_by_number = {}
+        for room in rooms:
+            number = validators.validate_room_number(room.room_number)
+            if number in room_by_number:
+                raise HotelError("Oda numarası benzersiz olmalıdır.")
+            validators.validate_room_type(room.room_type)
+            validators.validate_room_capacity(room.capacity)
+            self._json_price(validators.validate_nightly_price(room.nightly_price))
+            room_by_number[number] = room
+
+        reservation_ids = set()
+        active_dates = {}
+        for reservation in reservations:
+            reservation_id = validators.validate_reservation_id(reservation.reservation_id)
+            if reservation_id in reservation_ids:
+                raise HotelError("Rezervasyon kimliği benzersiz olmalıdır.")
+            reservation_ids.add(reservation_id)
+            self._validate_reservation(reservation, room_by_number, active_dates)
+
+        for ranges in active_dates.values():
+            ranges.sort()
+            for (start, end), (next_start, next_end) in zip(ranges, ranges[1:]):
+                if self._dates_overlap(start, end, next_start, next_end):
+                    raise HotelError("Aynı odada çakışan aktif rezervasyonlar var.")
+
+    def _validate_reservation(self, reservation, room_by_number, active_dates):
+        validators.validate_first_name(reservation.first_name)
+        validators.validate_last_name(reservation.last_name)
+        validators.normalize_phone(reservation.phone)
+        number = validators.validate_room_number(reservation.room_number)
+        validators.validate_room_type(reservation.room_type)
+        status = validators.validate_reservation_status(reservation.status)
+        guests = validators.validate_guest_count(reservation.guest_count)
+        start, end = validators.validate_date_range(reservation.check_in, reservation.check_out)
+        nights = (end - start).days
+        if reservation.nights != nights:
+            raise HotelError("Rezervasyonun gece sayısı tarih aralığıyla uyuşmuyor.")
+
+        price = validators.validate_nightly_price(reservation.nightly_price)
+        total = validators.validate_nightly_price(reservation.total_price)
+        self._json_price(price)
+        self._json_price(total)
+        if self._total_price(price, nights) != total:
+            raise HotelError("Rezervasyonun toplam tutarı kayıtlı fiyatla uyuşmuyor.")
+
+        if status == "active":
+            room = room_by_number.get(number)
+            if room is None:
+                raise HotelError("Aktif rezervasyonun odası bulunamadı.")
+            validators.validate_guest_capacity(guests, room.capacity)
+            active_dates.setdefault(number, []).append((start, end))
 
     def login(self, username, password):
         self._admin = username == "admin" and password == "Stayora123!"

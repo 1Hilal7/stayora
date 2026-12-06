@@ -7,6 +7,7 @@ from decimal import Decimal, localcontext
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
+from uuid import UUID
 
 from app import App, AdminLoginPage, AdminPanel, HomePage
 from core import validators
@@ -528,3 +529,351 @@ class CoreValidationTests(unittest.TestCase):
         self.assertIsInstance(caught.exception, ValueError)
         self.assertIsInstance(caught.exception.__cause__, ValueError)
         self.assertIn("takvim tarihi", str(caught.exception))
+
+
+class CustomerServiceTests(unittest.TestCase):
+    def setUp(self):
+        directory = self.enterContext(TemporaryDirectory())
+        self.path = Path(directory) / "hotel.json"
+        self.repository = JsonRepository(self.path)
+        self.rooms = [
+            Room("007", "double", 2, 0.29),
+            Room("008", "family", 4, 900.0),
+            Room("009", "single", 1, 600.0),
+        ]
+        self.repository.save(self.rooms, [])
+        self.service = HotelService(repository=self.repository)
+        self.customer = {
+            "first_name": " Çağrı ",
+            "last_name": " Öztürk ",
+            "phone": "0 (555) 000-00-00",
+            "room_number": "007",
+            "check_in": "2026-12-10",
+            "check_out": "2026-12-13",
+            "guest_count": 2,
+        }
+
+    def create_reservation(self, **updates):
+        return self.service.create_reservation(**(self.customer | updates))
+
+    def quote_reservation(self, **updates):
+        inputs = {
+            field: self.customer[field]
+            for field in ("room_number", "check_in", "check_out", "guest_count")
+        }
+        return self.service.quote_reservation(**(inputs | updates))
+
+    def available_room_numbers(self, start, end, guests=2):
+        return [
+            room["room_number"]
+            for room in self.service.find_available_rooms(
+                check_in=start, check_out=end, guest_count=guests
+            )
+        ]
+
+    def test_lists_rooms_as_independent_dicts_without_writing(self):
+        original = self.path.read_bytes()
+        with patch.object(self.repository, "save", wraps=self.repository.save) as save:
+            result = self.service.list_rooms()
+            self.assertEqual(result, [room.to_dict() for room in self.rooms])
+            result[0]["room_type"] = "suite"
+            result.clear()
+            self.assertEqual(self.service.list_rooms(), [room.to_dict() for room in self.rooms])
+            save.assert_not_called()
+        self.assertFalse(self.service.is_admin())
+        self.assertEqual(self.path.read_bytes(), original)
+
+    def test_empty_room_collection(self):
+        self.repository.save([], [])
+        self.assertEqual(self.service.list_rooms(), [])
+        self.assertEqual(self.available_room_numbers("2026-12-10", "2026-12-13"), [])
+
+    def test_first_customer_read_initializes_missing_repository(self):
+        path = self.path.parent / "first" / "hotel.json"
+        repository = JsonRepository(path)
+        service = HotelService(repository)
+        self.assertFalse(path.exists())
+        self.assertTrue(service.list_rooms())
+        self.assertEqual(repository.load()[1], [])
+
+    def test_corrupted_repository_is_reported_and_preserved(self):
+        corrupt = b'{"rooms":'
+        self.path.write_bytes(corrupt)
+        with self.assertRaises(HotelError):
+            self.service.list_rooms()
+        self.assertEqual(self.path.read_bytes(), corrupt)
+
+    def test_search_filters_by_capacity_and_returns_independent_room_records(self):
+        original = self.path.read_bytes()
+        start, end = "2026-12-10", "2026-12-13"
+        with patch.object(self.repository, "save") as save:
+            self.assertEqual(self.available_room_numbers(start, end, 2), ["007", "008"])
+            self.assertEqual(self.available_room_numbers(start, end, 4), ["008"])
+            self.assertEqual(self.available_room_numbers(start, end, 5), [])
+            result = self.service.find_available_rooms(start, end, 1)
+            result[0]["capacity"] = 99
+            self.assertEqual(self.service.list_rooms()[0]["capacity"], 2)
+            save.assert_not_called()
+        self.assertEqual(self.path.read_bytes(), original)
+
+    def test_search_rejects_invalid_dates_and_guest_counts(self):
+        for start, end, guests in (
+            ("2026-02-29", "2026-03-01", 1),
+            ("2026-12-13", "2026-12-10", 1),
+            ("2026-12-10", "2026-12-10", 1),
+            ("2026-12-10", "2026-12-13", 0),
+            ("2026-12-10", "2026-12-13", True),
+        ):
+            with self.subTest(start=start, end=end, guests=guests):
+                with self.assertRaises(HotelError):
+                    self.service.find_available_rooms(start, end, guests)
+
+    def test_overlap_and_adjacency_on_both_sides(self):
+        self.create_reservation()
+        for start, end in (
+            ("2026-12-08", "2026-12-11"),
+            ("2026-12-12", "2026-12-15"),
+            ("2026-12-11", "2026-12-12"),
+            ("2026-12-10", "2026-12-13"),
+            ("2026-12-08", "2026-12-15"),
+        ):
+            with self.subTest(start=start, end=end):
+                self.assertEqual(self.available_room_numbers(start, end), ["008"])
+
+        for start, end in (
+            ("2026-12-08", "2026-12-10"),
+            ("2026-12-13", "2026-12-15"),
+        ):
+            with self.subTest(start=start, end=end):
+                self.assertEqual(self.available_room_numbers(start, end), ["007", "008"])
+
+    def test_availability_is_per_room_and_ignores_cancelled_reservations(self):
+        first = self.create_reservation()
+        self.create_reservation(room_number="008", check_in="2026-12-11", check_out="2026-12-14")
+        self.assertEqual(self.available_room_numbers("2026-12-10", "2026-12-11"), ["008"])
+        self.assertEqual(self.available_room_numbers("2026-12-11", "2026-12-12"), [])
+        self.assertEqual(self.available_room_numbers("2026-12-13", "2026-12-14"), ["007"])
+        self.service.cancel_reservation(first["reservation_id"])
+        self.assertEqual(self.available_room_numbers("2026-12-11", "2026-12-12"), ["007"])
+
+    def test_quote_has_exact_schema_and_decimal_total_without_writing(self):
+        original = self.path.read_bytes()
+        with patch.object(self.repository, "save") as save, localcontext() as context:
+            context.prec = 1
+            quote = self.quote_reservation()
+            save.assert_not_called()
+        self.assertEqual(quote, {
+            "room_number": "007",
+            "room_type": "double",
+            "check_in": "2026-12-10",
+            "check_out": "2026-12-13",
+            "guest_count": 2,
+            "nights": 3,
+            "nightly_price": 0.29,
+            "total_price": 0.87,
+        })
+        self.assertEqual(json.loads(json.dumps(quote, allow_nan=False)), quote)
+        self.assertEqual(self.path.read_bytes(), original)
+        self.assertEqual(self.repository.load()[1], [])
+
+    def test_quote_can_initialize_missing_file_without_creating_reservation(self):
+        repository = JsonRepository(self.path.parent / "new" / "hotel.json")
+        service = HotelService(repository)
+        quote = service.quote_reservation("101", "2026-12-10", "2026-12-11", 1)
+        self.assertEqual(quote["nights"], 1)
+        self.assertEqual(repository.load()[1], [])
+
+    def test_quote_rejects_missing_room_capacity_and_overlap(self):
+        for update, message in (
+            ({"room_number": "999"}, "Oda bulunamadı"),
+            ({"guest_count": 3}, "kapasite"),
+        ):
+            with self.subTest(update=update), self.assertRaisesRegex(HotelError, message):
+                self.quote_reservation(**update)
+        self.create_reservation()
+        with self.assertRaisesRegex(HotelError, "uygun değil"):
+            self.quote_reservation()
+
+    def test_create_normalizes_and_persists_complete_independent_record(self):
+        result = self.create_reservation()
+        reservation_id = result["reservation_id"]
+        self.assertRegex(reservation_id, r"^ST-[0-9A-F]{8}$")
+        expected = {
+            "reservation_id": reservation_id,
+            "first_name": "Çağrı",
+            "last_name": "Öztürk",
+            "phone": "05550000000",
+            "room_number": "007",
+            "room_type": "double",
+            "check_in": "2026-12-10",
+            "check_out": "2026-12-13",
+            "guest_count": 2,
+            "nights": 3,
+            "nightly_price": 0.29,
+            "total_price": 0.87,
+            "status": "active",
+        }
+        self.assertEqual(result, expected)
+        result["first_name"] = "Değiştirildi"
+        lookup = self.service.get_reservation(reservation_id)
+        self.assertEqual(lookup, expected)
+        lookup["status"] = "cancelled"
+        self.assertEqual(self.service.get_reservation(reservation_id), expected)
+        restarted = HotelService(JsonRepository(self.path))
+        self.assertEqual(restarted.get_reservation(reservation_id), expected)
+
+    def test_create_retries_identifier_collision_with_cancelled_record(self):
+        ids = [
+            UUID("abcdef01-0000-4000-8000-000000000000"),
+            UUID("abcdef01-0000-4000-8000-000000000001"),
+            UUID("00000002-0000-4000-8000-000000000000"),
+        ]
+        with patch("core.hotel_service.uuid4", side_effect=ids) as make_uuid:
+            first = self.create_reservation()
+            self.service.cancel_reservation(first["reservation_id"])
+            second = self.create_reservation()
+        self.assertEqual(first["reservation_id"], "ST-ABCDEF01")
+        self.assertEqual(second["reservation_id"], "ST-00000002")
+        self.assertEqual(make_uuid.call_count, 3)
+        self.assertEqual(len(self.repository.load()[1]), 2)
+
+    def test_create_rechecks_availability_after_quote_and_prevents_duplicates(self):
+        self.quote_reservation()
+        original = self.create_reservation()
+        with self.assertRaisesRegex(HotelError, "uygun değil"):
+            self.create_reservation(first_name="Deniz")
+        self.assertEqual([item.to_dict() for item in self.repository.load()[1]], [original])
+
+    def test_create_rejects_each_invalid_customer_input_without_writing(self):
+        original = self.path.read_bytes()
+        for update in (
+            {"first_name": " "}, {"last_name": None}, {"phone": "123"},
+            {"room_number": ""}, {"room_number": "999"},
+            {"check_in": "2026-02-29"}, {"check_out": "2026-12-10"},
+            {"guest_count": False}, {"guest_count": 3},
+        ):
+            with self.subTest(update=update), self.assertRaises(HotelError):
+                self.create_reservation(**update)
+        self.assertEqual(self.path.read_bytes(), original)
+
+    def test_reservation_keeps_snapshot_after_room_changes_and_new_quote(self):
+        first = self.create_reservation()
+        rooms, reservations = self.repository.load()
+        rooms[0].room_type = "suite"
+        rooms[0].nightly_price = 1750.25
+        self.repository.save(rooms, reservations)
+        self.service = HotelService(JsonRepository(self.path))
+
+        next_dates = {"check_in": "2026-12-13", "check_out": "2026-12-15"}
+        current_quote = self.quote_reservation(**next_dates)
+        self.assertEqual(current_quote["nightly_price"], 1750.25)
+        second = self.create_reservation(**next_dates)
+        self.assertEqual(second["room_type"], "suite")
+        self.assertEqual(second["total_price"], 3500.50)
+        self.assertEqual(self.service.get_reservation(first["reservation_id"]), first)
+
+    def test_lookup_and_cancel_reject_invalid_or_unknown_identifiers(self):
+        for method in (self.service.get_reservation, self.service.cancel_reservation):
+            with self.subTest(method=method.__name__):
+                with self.assertRaisesRegex(HotelError, "kimliği"):
+                    method("st-abcdef00")
+                with self.assertRaisesRegex(HotelError, "bulunamadı"):
+                    method("ST-ABCDEF00")
+
+    def test_cancel_preserves_history_releases_room_and_persists_on_restart(self):
+        active = self.create_reservation()
+        reservation_id = active["reservation_id"]
+        cancelled = self.service.cancel_reservation(reservation_id)
+        expected = active | {"status": "cancelled"}
+        self.assertEqual(cancelled, expected)
+        cancelled["total_price"] = 0
+        self.assertEqual(self.service.get_reservation(reservation_id), expected)
+        self.assertEqual(self.available_room_numbers("2026-12-10", "2026-12-13"), ["007", "008"])
+        restarted = HotelService(JsonRepository(self.path))
+        self.assertEqual(restarted.get_reservation(reservation_id), expected)
+        with self.assertRaisesRegex(HotelError, "zaten iptal"):
+            restarted.cancel_reservation(reservation_id)
+        self.assertEqual(len(self.repository.load()[1]), 1)
+
+    def test_create_save_failure_preserves_disk_and_service_state(self):
+        original = self.path.read_bytes()
+        generated = UUID("abcdef01-0000-4000-8000-000000000000")
+        with patch("core.hotel_service.uuid4", return_value=generated):
+            with patch("core.repository.os.replace", side_effect=PermissionError("test")):
+                with self.assertRaises(HotelError) as caught:
+                    self.create_reservation()
+            self.assertIsInstance(caught.exception, ValueError)
+            self.assertEqual(self.path.read_bytes(), original)
+            with self.assertRaisesRegex(HotelError, "bulunamadı"):
+                self.service.get_reservation("ST-ABCDEF01")
+            self.assertEqual(self.available_room_numbers("2026-12-10", "2026-12-13"), ["007", "008"])
+            self.assertEqual(self.create_reservation()["reservation_id"], "ST-ABCDEF01")
+
+    def test_cancel_save_failure_preserves_disk_and_service_state(self):
+        active = self.create_reservation()
+        original = self.path.read_bytes()
+        with patch.object(self.repository, "save", side_effect=HotelError("Kayıt hatası.")):
+            with self.assertRaisesRegex(HotelError, "Kayıt hatası"):
+                self.service.cancel_reservation(active["reservation_id"])
+        self.assertEqual(self.path.read_bytes(), original)
+        self.assertEqual(self.service.get_reservation(active["reservation_id"]), active)
+        self.assertEqual(self.available_room_numbers("2026-12-10", "2026-12-13"), ["008"])
+        self.assertEqual(self.service.cancel_reservation(active["reservation_id"])["status"],
+                         "cancelled")
+
+    def test_candidate_validation_rejects_duplicate_room_numbers_before_writing(self):
+        self.repository.save([*self.rooms, self.rooms[1]], [])
+        original = self.path.read_bytes()
+        with patch.object(self.repository, "save") as save:
+            with self.assertRaisesRegex(HotelError, "benzersiz"):
+                self.create_reservation()
+            save.assert_not_called()
+        self.assertEqual(self.path.read_bytes(), original)
+
+    def test_quote_rejects_invalid_or_unrepresentable_prices(self):
+        for price, message in (
+            (0, "sıfırdan büyük"), (-1, "sıfırdan büyük"), (1.001, "ondalık"),
+            (10**400, "güvenli"), (9007199254740993, "güvenli"),
+            (1e308, "güvenli"), (1000000000000000.1, "güvenli"),
+        ):
+            with self.subTest(price=price):
+                self.repository.save([Room("007", "double", 2, price)], [])
+                self.service = HotelService(self.repository)
+                original = self.path.read_bytes()
+                with self.assertRaisesRegex(HotelError, message):
+                    self.quote_reservation()
+                with self.assertRaisesRegex(HotelError, message):
+                    self.create_reservation()
+                self.assertEqual(self.path.read_bytes(), original)
+
+    def test_quote_reports_non_finite_repository_data_as_hotel_error(self):
+        valid = self.path.read_text(encoding="utf-8")
+        self.path.write_text(valid.replace("0.29", "NaN"), encoding="utf-8")
+        original = self.path.read_bytes()
+        with self.assertRaises(HotelError):
+            self.quote_reservation()
+        self.assertEqual(self.path.read_bytes(), original)
+
+    def test_all_admin_stubs_still_require_authorization(self):
+        calls = (
+            (self.service.add_room, ("010", "single", 1, 300)),
+            (self.service.update_room, ("007", "double", 2, 300)),
+            (self.service.delete_room, ("007",)),
+            (self.service.list_reservations, ()),
+            (self.service.update_reservation,
+             ("ST-ABCDEF00", "Can", "Öz", "05550000000", "007",
+              "2026-12-10", "2026-12-13", 2)),
+            (self.service.list_customers, ()),
+            (self.service.get_dashboard, ("2026-12-10",)),
+            (self.service.get_daily_status, ("2026-12-10",)),
+            (self.service.get_statistics, ()),
+        )
+        for method, args in calls:
+            with self.subTest(method=method.__name__):
+                with self.assertRaisesRegex(HotelError, "yönetici"):
+                    method(*args)
+        self.assertTrue(self.service.login("admin", "Stayora123!"))
+        for method, args in calls:
+            with self.subTest(method=method.__name__):
+                with self.assertRaises(NotImplementedError):
+                    method(*args)
