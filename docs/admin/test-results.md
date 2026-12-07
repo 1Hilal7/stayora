@@ -99,3 +99,16 @@ git diff --check
 8. Sonuç
 
 Çalıştırılan otomatik testlerde başarısızlık görülmemiştir. Kalan teknik kontroller son teslim öncesinde tamamlanmalıdır.
+## Son Revizyon Doğrulamaları
+
+- 960×640 pencere kontrolü başarılı.
+- Oda yönetimi Tab sırası başarılı.
+- Gerçek Core kayıt testleri: 5/5 başarılı.
+- Hassasiyet kaybına neden olacak fiyatlar reddedildi.
+- Ekran görüntülerinin dosya isimleri düzeltildi.
+- Önceki GitHub CI kontrolleri: 2/2 başarılı.
+- Gerçek otel veri dosyası değiştirilmedi.
+
+Diğer ekranlarda ayrıntılı klavye odak kontrolü,
+fazla kayıtla günlük durum kaydırma testi ve
+son commit için CI kontrolü henüz doğrulanmamıştır.

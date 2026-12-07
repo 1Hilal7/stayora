@@ -125,7 +125,7 @@ Mevcut lacivert ve altın tasarım dili korunmuştur.
 * Git boşluk kontrolünde hata görülmemiştir.
 * Oda yönetimi ekranında Tab sırası kontrol edilmiştir.
 
-Kesin 960×640 pencere ölçüsü ve geçici JSON üzerinden uçtan uca fiyat kayıt testi henüz doğrulanmamıştır.
+960×640 pencere kontrolü ve 5 gerçek Core kayıt testi başarıyla tamamlanmıştır.
 
 10. Yönetici Paneli Ekran Görüntüleri
 
@@ -148,3 +148,16 @@ Gelir ve İstatistikler
 Stayora yönetici paneli, nesne yönelimli programlama yaklaşımıyla modüler olarak geliştirilmiştir. Ortak Core sistemi kullanılarak oda, rezervasyon, müşteri ve istatistik işlemleri yönetici arayüzüne aktarılmıştır.
 
 Geliştirme sürecinde veri güvenliği, fiyat hassasiyeti, kullanıcı deneyimi ve hata yönetimi dikkate alınmıştır. Son entegrasyon ve CI kontrollerinin ardından yönetici panelinin ana projeyle birleştirilmesi hedeflenmektedir.
+## Son Revizyon Doğrulamaları
+
+- 960×640 pencere kontrolü başarılı.
+- Oda yönetimi Tab sırası başarılı.
+- Gerçek Core kayıt testleri: 5/5 başarılı.
+- Hassasiyet kaybına neden olacak fiyatlar reddedildi.
+- Ekran görüntülerinin dosya isimleri düzeltildi.
+- Önceki GitHub CI kontrolleri: 2/2 başarılı.
+- Gerçek otel veri dosyası değiştirilmedi.
+
+Diğer ekranlarda ayrıntılı klavye odak kontrolü,
+fazla kayıtla günlük durum kaydırma testi ve
+son commit için CI kontrolü henüz doğrulanmamıştır.
