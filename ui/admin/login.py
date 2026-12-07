@@ -1,102 +1,60 @@
 from tkinter import messagebox, ttk
 
+from ui.home import HomePage
+
 
 class AdminLoginPage(ttk.Frame):
 
     def __init__(self, parent, app, service):
-        super().__init__(parent, padding=24)
-
+        super().__init__(parent)
         self.app = app
         self.service = service
-
         self.columnconfigure(0, weight=1)
-        self.rowconfigure(1, weight=1)
+        self.rowconfigure(0, weight=1)
 
-
-        header = ttk.Frame(self)
-        header.grid(row=0, column=0, sticky="ew")
-
-        ttk.Label(
-            header,
-            text="STAYORA",
-            style="Title.TLabel"
-        ).pack(pady=(10, 5))
-
-        ttk.Label(
-            header,
-            text="Otel Rezervasyon ve Yönetim Sistemi",
-            style="Subtitle.TLabel"
-        ).pack(pady=(0, 20))
-
-        # Yönetici giriş kartı
-        card = ttk.Frame(
-            self,
-            padding=32,
-            style="Card.TFrame"
+        brand = ttk.Frame(self, style="Sidebar.TFrame", padding=(36, 24))
+        brand.grid(row=0, column=0, sticky="nsew")
+        brand.columnconfigure(0, weight=1)
+        brand.rowconfigure((0, 4), weight=1)
+        HomePage._hotel_logo(brand).grid(row=1, column=0)
+        ttk.Label(brand, text="STAYORA", style="Brand.TLabel").grid(
+            row=2, column=0, pady=(12, 4)
         )
-        card.grid(row=1, column=0)
+        ttk.Label(brand, text="Yönetim Merkezi", style="BrandSubtitle.TLabel").grid(
+            row=3, column=0
+        )
+
+        self.columnconfigure(1, weight=2)
+        access = ttk.Frame(self, padding=24)
+        access.grid(row=0, column=1, sticky="nsew")
+        access.columnconfigure(0, weight=1)
+        access.rowconfigure(0, weight=1)
+        card = ttk.Frame(access, padding=24, style="Card.TFrame")
+        card.grid(row=0, column=0)
         card.columnconfigure(0, weight=1)
-
-        ttk.Label(
-            card,
-            text="Yönetici Girişi",
-            style="Title.TLabel"
-        ).grid(row=0, column=0, pady=(0, 10))
-
-        ttk.Label(
-            card,
-            text="Yönetim paneline hoş geldiniz."
-        ).grid(row=1, column=0, pady=(0, 24))
-
-        # Kullanıcı adı
-        ttk.Label(
-            card,
-            text="Kullanıcı adı"
-        ).grid(row=2, column=0, sticky="w")
-
-        self.username = ttk.Entry(card, width=35)
-        self.username.grid(
-            row=3, column=0,
-            sticky="ew", pady=(6, 16)
+        ttk.Label(card, text="Yönetici girişi", style="Section.TLabel").grid(
+            row=0, column=0, sticky="w"
         )
-
-        # Şifre
         ttk.Label(
-            card,
-            text="Şifre"
-        ).grid(row=4, column=0, sticky="w")
+            card, text="Yönetim paneline erişmek için oturum açın.", style="CardMuted.TLabel"
+        ).grid(row=1, column=0, sticky="w", pady=(4, 16))
 
-        self.password = ttk.Entry(
-            card, width=35, show="*"
+        ttk.Label(card, text="Kullanıcı adı", style="CardBody.TLabel").grid(
+            row=2, column=0, sticky="w"
         )
-        self.password.grid(
-            row=5, column=0,
-            sticky="ew", pady=(6, 20)
+        self.username = ttk.Entry(card, width=32)
+        self.username.grid(row=3, column=0, sticky="ew", pady=(4, 12))
+        ttk.Label(card, text="Parola", style="CardBody.TLabel").grid(
+            row=4, column=0, sticky="w"
         )
-
-        # Giriş butonu
+        self.password = ttk.Entry(card, width=32, show="*")
+        self.password.grid(row=5, column=0, sticky="ew", pady=(4, 16))
+        ttk.Button(card, text="Giriş Yap", command=self._login, style="Primary.TButton").grid(
+            row=6, column=0, sticky="ew"
+        )
         ttk.Button(
-            card,
-            text="Giriş Yap",
-            command=self._login,
-            style="Primary.TButton"
-        ).grid(row=6, column=0, sticky="ew")
-
-        # Ana sayfaya dönme butonu
-        ttk.Button(
-            card,
-            text="Ana Sayfaya Dön",
-            command=self.app.show_home,
-            style="Secondary.TButton"
-        ).grid(
-            row=7, column=0,
-            sticky="ew", pady=(12, 0)
-        )
-
-        ttk.Label(
-            self,
-            text="STAYORA | Yönetim Merkezi"
-        ).grid(row=2, column=0, pady=16)
+            card, text="Ana Sayfaya Dön", command=self.app.show_home, style="Secondary.TButton"
+        ).grid(row=7, column=0, sticky="ew", pady=(8, 0))
 
         self.password.bind("<Return>", self._login)
         self.username.focus_set()

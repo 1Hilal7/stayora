@@ -7,7 +7,7 @@ class RoomsPage(ttk.Frame):
     """Show the room list in the customer panel."""
 
     def __init__(self, parent, service):
-        super().__init__(parent, padding=16)
+        super().__init__(parent, style="Card.TFrame", padding=8)
         self.service = service
         self.columnconfigure(0, weight=1)
         self.rowconfigure(0, weight=1)
@@ -22,6 +22,12 @@ class RoomsPage(ttk.Frame):
         self.table.heading("type", text="Oda Türü")
         self.table.heading("capacity", text="Kapasite")
         self.table.heading("price", text="Gecelik Fiyat")
+        for name, width, anchor in (
+            ("number", 125, "w"), ("type", 150, "w"),
+            ("capacity", 100, "center"), ("price", 150, "e"),
+        ):
+            self.table.column(name, width=width, minwidth=80, anchor=anchor)
+            self.table.heading(name, anchor=anchor)
         self.table.grid(row=0, column=0, sticky="nsew")
 
         vertical_scroll = ttk.Scrollbar(
@@ -38,7 +44,7 @@ class RoomsPage(ttk.Frame):
             yscrollcommand=vertical_scroll.set,
             xscrollcommand=horizontal_scroll.set,
         )
-        self.status = ttk.Label(self)
+        self.status = ttk.Label(self, style="CardMuted.TLabel")
         self.status.grid(row=2, column=0, sticky="w", pady=(8, 0))
 
     def refresh(self):
@@ -55,7 +61,7 @@ class RoomsPage(ttk.Frame):
             messagebox.showerror("İşlem tamamlanamadı", str(error), parent=self)
             return
 
-        self.show_rooms(rooms)
+        self.show_rooms(rooms, empty_message="Listelenecek oda kaydı bulunmuyor.")
 
     def show_rooms(self, rooms, empty_message="Gösterilecek oda yok."):
         if not rooms:
@@ -82,50 +88,39 @@ class RoomsPage(ttk.Frame):
                     f"{nightly_price} TL",
                 ),
             )
+
+
 class RoomSearchPage(ttk.Frame):
     """Collect the dates and guest count for a room search."""
 
     def __init__(self, parent, service, on_room_selected):
-        super().__init__(parent, padding=16)
+        super().__init__(parent)
         self.service = service
         self.on_room_selected = on_room_selected
-
-        ttk.Label(self, text="Giriş tarihi (YYYY-MM-DD)").grid(
-            row=0, column=0, sticky="w"
-        )
-        self.check_in_entry = ttk.Entry(self, width=22)
-        self.check_in_entry.grid(
-            row=1, column=0, sticky="w", padx=(0, 16), pady=(8, 0)
-        )
-
-        ttk.Label(self, text="Çıkış tarihi (YYYY-MM-DD)").grid(
-            row=0, column=1, sticky="w"
-        )
-        self.check_out_entry = ttk.Entry(self, width=22)
-        self.check_out_entry.grid(
-            row=1, column=1, sticky="w", padx=(0, 16), pady=(8, 0)
-        )
-
-        ttk.Label(self, text="Kişi sayısı").grid(
-            row=0, column=2, sticky="w"
-        )
-        self.guest_count_entry = ttk.Entry(self, width=10)
-        self.guest_count_entry.grid(
-            row=1, column=2, sticky="w", pady=(8, 0)
-        )
-        ttk.Button(
-            self,
-            text="Oda Ara",
-            command=self.search,
-            style="Primary.TButton",
-        ).grid(row=1, column=3, sticky="w", padx=(16, 0), pady=(8, 0))
-
-        self.search_status = ttk.Label(self)
-        self.search_status.grid(
-            row=2, column=0, columnspan=4, sticky="w", pady=(16, 0)
-        )
-        self.columnconfigure(4, weight=1)
+        self.columnconfigure(0, weight=1)
         self.rowconfigure(3, weight=1)
+
+        criteria = ttk.LabelFrame(self, text="Arama kriterleri", style="Card.TLabelframe", padding=12)
+        criteria.grid(row=0, column=0, sticky="ew")
+        criteria.columnconfigure((0, 1), weight=1)
+        self.check_in_entry = ttk.Entry(criteria, width=14)
+        self.check_out_entry = ttk.Entry(criteria, width=14)
+        self.guest_count_entry = ttk.Entry(criteria, width=8)
+        for column, (label, entry) in enumerate((
+            ("Giriş (YYYY-MM-DD)", self.check_in_entry),
+            ("Çıkış (YYYY-MM-DD)", self.check_out_entry),
+            ("Kişi sayısı", self.guest_count_entry),
+        )):
+            ttk.Label(criteria, text=label, style="CardBody.TLabel").grid(
+                row=0, column=column, sticky="w", padx=(0, 12)
+            )
+            entry.grid(row=1, column=column, sticky="ew", padx=(0, 12), pady=(6, 0))
+        ttk.Button(
+            criteria, text="Oda Ara", command=self.search, style="Primary.TButton"
+        ).grid(row=1, column=3, sticky="ew", pady=(6, 0))
+
+        self.search_status = ttk.Label(self, style="Status.TLabel")
+        self.search_status.grid(row=2, column=0, sticky="w", pady=(8, 0))
         self.results = RoomsPage(self, service)
         self.reserve_button = ttk.Button(
             self,
@@ -187,9 +182,14 @@ class RoomSearchPage(ttk.Frame):
         for row_id in self.results.table.get_children():
             self.results.table.delete(row_id)
         self.results.status.configure(text="")
-        self.results.show_rooms(rooms, empty_message="Uygun oda bulunamadı.")
+        self.results.show_rooms(
+            rooms, empty_message=(
+                "Bu tarihler ve kişi sayısı için uygun oda yok. "
+                "Kriterleri değiştirip yeniden arayın."
+            )
+        )
         self.results.grid(
-            row=3, column=0, columnspan=5, sticky="nsew", pady=(16, 0)
+            row=3, column=0, sticky="nsew", pady=(8, 0)
         )
         if rooms:
             self.result_rooms = rooms
@@ -198,7 +198,7 @@ class RoomSearchPage(ttk.Frame):
                 check_out.isoformat(),
                 guest_count,
             )
-            self.reserve_button.grid(row=4, column=0, columnspan=5, sticky="w")
+            self.reserve_button.grid(row=4, column=0, sticky="w", pady=(8, 0))
 
     def invalidate_results(self):
         had_results = bool(self.results.winfo_manager())

@@ -22,29 +22,29 @@ class CustomersPage(ttk.Frame):
         total_card = ttk.Frame(cards, padding=8, style="Card.TFrame")
         total_card.grid(row=0, column=0, sticky="ew", padx=(0, 8))
 
-        ttk.Label(total_card, text="Toplam Müşteri").pack(anchor="w")
+        ttk.Label(total_card, text="Toplam Müşteri", style="CardMuted.TLabel").pack(anchor="w")
 
         self.total_label = ttk.Label(
-            total_card, text="—", style="Title.TLabel"
+            total_card, text="—", style="Metric.TLabel"
         )
         self.total_label.pack(anchor="w", pady=4)
 
         result_card = ttk.Frame(cards, padding=8, style="Card.TFrame")
         result_card.grid(row=0, column=1, sticky="ew")
 
-        ttk.Label(result_card, text="Listelenen Kayıt").pack(anchor="w")
+        ttk.Label(result_card, text="Listelenen Kayıt", style="CardMuted.TLabel").pack(anchor="w")
 
         self.result_label = ttk.Label(
-            result_card, text="—", style="Title.TLabel"
+            result_card, text="—", style="Metric.TLabel"
         )
         self.result_label.pack(anchor="w", pady=4)
 
         # Müşteri arama
-        search = ttk.Frame(self)
+        search = ttk.Frame(self, style="Card.TFrame", padding=8)
         search.grid(row=1, column=0, sticky="ew", pady=(0, 8))
         search.columnconfigure(1, weight=1)
 
-        ttk.Label(search, text="Müşteri ara:").grid(
+        ttk.Label(search, text="Müşteri ara:", style="CardBody.TLabel").grid(
             row=0, column=0, padx=(0, 8)
         )
 
@@ -64,7 +64,7 @@ class CustomersPage(ttk.Frame):
         self.search_entry.bind("<Return>", lambda event: self.refresh())
 
         # Müşteri tablosu
-        frame = ttk.Frame(self)
+        frame = ttk.Frame(self, style="Card.TFrame", padding=4)
         frame.grid(row=2, column=0, sticky="nsew")
 
         frame.columnconfigure(0, weight=1)

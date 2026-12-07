@@ -40,7 +40,10 @@ class RoomSearchTests(unittest.TestCase):
             guest_count=2,
         )
         page.results.show_rooms.assert_called_once_with(
-            [], empty_message="Uygun oda bulunamadı."
+            [], empty_message=(
+                "Bu tarihler ve kişi sayısı için uygun oda yok. "
+                "Kriterleri değiştirip yeniden arayın."
+            )
         )
 
     def test_show_rooms_inserts_a_formatted_room_row(self):
@@ -137,7 +140,9 @@ class RoomSearchTests(unittest.TestCase):
         search.results.table.get_children.return_value = ("room-row",)
 
         panel = SimpleNamespace(
-            page_title=Mock(),
+            heading=Mock(),
+            sidebar=Mock(),
+            descriptions={"Uygun Oda Ara": "Arama"},
             rooms_page=Mock(),
             room_search_page=search,
             booking_page=Mock(),
@@ -202,6 +207,8 @@ class BookingTests(unittest.TestCase):
                     },
                     status=Mock(),
                     show_reservation_result=Mock(),
+                    show_summary=Mock(),
+                    result=Mock(),
                 )
 
                 with patch(
@@ -212,6 +219,7 @@ class BookingTests(unittest.TestCase):
 
                 service.quote_reservation.assert_called_once_with(**quote_details)
                 confirm.assert_called_once()
+                page.show_summary.assert_called_once()
 
                 if confirmed:
                     page.on_availability_changed.assert_called_once_with()

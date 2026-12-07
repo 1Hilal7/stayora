@@ -1,6 +1,6 @@
 from tkinter import ttk
 
-from ui.theme import COLORS
+from ui.components import PageHeading, Sidebar
 from ui.admin.dashboard import DashboardPage
 from ui.admin.rooms import RoomsPage
 from ui.admin.reservations import ReservationsPage
@@ -28,85 +28,25 @@ class AdminPanel(ttk.Frame):
         self.columnconfigure(1, weight=1)
         self.rowconfigure(0, weight=1)
 
-        # SOL MENÜ
-        self.sidebar = ttk.Frame(
-            self,
-            padding=20,
-            style="Sidebar.TFrame"
-        )
-
-        self.sidebar.grid(
-            row=0,
-            column=0,
-            sticky="ns"
-        )
-
-        ttk.Label(
-            self.sidebar,
-            text="STAYORA",
-            font=("TkDefaultFont", 24, "bold"),
-            background=COLORS["navy"],
-            foreground=COLORS["accent"]
-        ).pack(anchor="w", pady=(10, 5))
-
-        ttk.Label(
-            self.sidebar,
-            text="Yönetim Merkezi",
-            background=COLORS["navy"],
-            foreground="white"
-        ).pack(anchor="w", pady=(0, 30))
-
-        # Sayfa sınıfları
         self.pages = {
-            "Genel Bakış": DashboardPage,
-            "Oda Yönetimi": RoomsPage,
-            "Rezervasyonlar": ReservationsPage,
-            "Müşteriler": CustomersPage,
-            "Günlük Durum": DailyStatusPage,
-            "Gelir ve İstatistikler": ReportsPage
+            "Genel Bakış": (DashboardPage, "Otelin günlük doluluğu ve rezervasyon özeti."),
+            "Oda Yönetimi": (RoomsPage, "Oda kayıtlarını, kapasiteleri ve fiyatları yönetin."),
+            "Rezervasyonlar": (ReservationsPage, "Rezervasyonları arayın, düzenleyin veya iptal edin."),
+            "Müşteriler": (CustomersPage, "Rezervasyonlara bağlı müşteri kayıtlarını inceleyin."),
+            "Günlük Durum": (DailyStatusPage, "Seçilen tarihteki oda ve misafir durumunu görüntüleyin."),
+            "Gelir ve İstatistikler": (ReportsPage, "Rezervasyon sayıları ve toplam tutarları inceleyin."),
         }
-
-        self.menu_buttons = {}
-
-        # Menü butonları
-        for item in self.pages:
-
-            button = ttk.Button(
-                self.sidebar,
-                text=item,
-                width=23,
-                style="Secondary.TButton",
-                command=lambda name=item:
-                    self.show_page(name)
-            )
-
-            button.pack(fill="x", pady=5)
-
-            self.menu_buttons[item] = button
-
-        # Oturum kapatma
-        ttk.Button(
-            self.sidebar,
-            text="Oturumu Kapat",
-            command=self.app.logout,
-            style="Danger.TButton"
-        ).pack(
-            side="bottom",
-            fill="x",
-            pady=15
+        self.sidebar = Sidebar(
+            self, "Yönetim Merkezi", self.pages, self.show_page,
+            "Oturumu Kapat", self.app.logout,
         )
-
-        # SAĞ İÇERİK ALANI
-        self.content = ttk.Frame(
-            self,
-            padding=24
-        )
-
-        self.content.grid(
-            row=0,
-            column=1,
-            sticky="nsew"
-        )
+        self.sidebar.grid(row=0, column=0, sticky="ns")
+        self.menu_buttons = self.sidebar.buttons
+        self.content = ttk.Frame(self, padding=(20, 16))
+        self.content.grid(row=0, column=1, sticky="nsew")
+        self.heading = PageHeading(self.content)
+        self.heading.pack(fill="x", pady=(0, 12))
+        self.page = None
 
         self.show_page("Genel Bakış")
 
@@ -118,42 +58,10 @@ class AdminPanel(ttk.Frame):
             self.app.show_admin_login()
             return
 
-        # Aktif menü rengini belirleme
-        for name, button in self.menu_buttons.items():
-
-            style = (
-                "Primary.TButton"
-                if name == page_name
-                else "Secondary.TButton"
-            )
-
-            button.configure(style=style)
-
-        # Önceki sayfayı temizleme
-        for widget in self.content.winfo_children():
-            widget.destroy()
-
-        # Sayfa başlığı
-        ttk.Label(
-            self.content,
-            text=page_name,
-            style="Title.TLabel"
-        ).pack(anchor="w", pady=(0, 12))
-
-        ttk.Separator(
-            self.content,
-            orient="horizontal"
-        ).pack(fill="x", pady=(0, 20))
-
-        # Seçilen sayfayı oluşturma
-        page_class = self.pages[page_name]
-
-        page = page_class(
-            self.content,
-            self.service
-        )
-
-        page.pack(
-            fill="both",
-            expand=True
-        )
+        self.sidebar.select(page_name)
+        page_class, description = self.pages[page_name]
+        self.heading.show(page_name, description)
+        if self.page is not None:
+            self.page.destroy()
+        self.page = page_class(self.content, self.service)
+        self.page.pack(fill="both", expand=True)
