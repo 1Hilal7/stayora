@@ -1,6 +1,7 @@
 import json
 import math
 import os
+import sys
 from dataclasses import fields
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -15,12 +16,26 @@ class JsonRepository:
 
     def __init__(self, path: str | Path | None = None):
         default_path = Path(__file__).resolve().parents[1] / "data" / "hotel.json"
+        self._seed_path = None
+
+        if path is None and getattr(sys, "frozen", False):
+            self._seed_path = Path(sys._MEIPASS) / "data" / "hotel.json"
+            default_path = (
+                Path.home() / "Library" / "Application Support"
+                / "Stayora" / "hotel.json"
+            )
+
         self.path = default_path if path is None else Path(path).absolute()
 
     def load(self) -> tuple[list[Room], list[Reservation]]:
         try:
             return self._read()
         except FileNotFoundError:
+            if self._seed_path is not None:
+                rooms, reservations = JsonRepository(self._seed_path)._read()
+                self.save(rooms, reservations)
+                return rooms, reservations
+
             rooms = [Room("101", "double", 2, 1500.0)]
             reservations = []
             self.save(rooms, reservations)
