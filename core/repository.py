@@ -20,10 +20,13 @@ class JsonRepository:
 
         if path is None and getattr(sys, "frozen", False):
             self._seed_path = Path(sys._MEIPASS) / "data" / "hotel.json"
-            default_path = (
-                Path.home() / "Library" / "Application Support"
-                / "Stayora" / "hotel.json"
-            )
+            if sys.platform == "win32":
+                data_root = Path(os.environ.get("LOCALAPPDATA")
+                                 or (Path.home() / "AppData" / "Local"))
+            else:
+                data_root = Path.home() / "Library" / "Application Support"
+
+            default_path = data_root / "Stayora" / "hotel.json"
 
         self.path = default_path if path is None else Path(path).absolute()
 
