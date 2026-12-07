@@ -120,44 +120,60 @@ Mevcut lacivert ve altın tasarım dili korunmuştur.
 9. Test Sonuçları
 
 * 24 yönetici paneli testi başarılıdır.
-* 112 genel proje testi başarılıdır.
+* Önceki dal çalıştırmasında 112 genel proje testi başarılıdır. Son birleşik sonuç test kaydında yer alır.
 * 8 ek Core fiyat doğrulama kontrolü başarılıdır.
-* Git boşluk kontrolünde hata görülmemiştir.
 * Oda yönetimi ekranında Tab sırası kontrol edilmiştir.
 
 960×640 pencere kontrolü ve 5 gerçek Core kayıt testi başarıyla tamamlanmıştır.
 
 10. Yönetici Paneli Ekran Görüntüleri
 
-Yönetici Girişi
+### Yönetici girişi
 
-Genel Bakış
+Maskeli parola alanı, giriş düğmesi ve ana ekrana dönüş.
 
-Oda Yönetimi
+![Yönetici girişi ekranı](screenshots/login.png)
 
-Rezervasyonlar
+### Genel bakış
 
-Müşteriler
+Seçilen günün doluluğu, oda ve müşteri sayıları ile toplam rezervasyon tutarı.
 
-Günlük Durum
+![Genel bakış ekranı](screenshots/dashboard.png)
 
-Gelir ve İstatistikler
+### Oda yönetimi
+
+Oda listesi, fiyat ve kapasite alanları ile ekleme, düzenleme ve silme düğmeleri.
+
+![Oda yönetimi ekranı](screenshots/rooms.png)
+
+### Rezervasyonlar
+
+Rezervasyon araması, düzenleme formu ve sonuç tablosu.
+
+![Rezervasyonlar ekranı](screenshots/reservations.png)
+
+### Müşteriler
+
+Müşteri araması, kayıt sayıları ve sonuç tablosu.
+
+![Müşteriler ekranı](screenshots/customers.png)
+
+### Günlük durum
+
+Tarihe göre dolu ve boş odalar ile günlük doluluk özeti.
+
+![Günlük durum ekranı](screenshots/daily-status.png)
+
+### Gelir ve istatistikler
+
+Aktif ve iptal edilmiş rezervasyon sayıları ile aktif rezervasyonların toplam tutarı.
+
+![Gelir ve istatistikler ekranı](screenshots/reports.png)
 
 11. Sonuç
 
 Stayora yönetici paneli, nesne yönelimli programlama yaklaşımıyla modüler olarak geliştirilmiştir. Ortak Core sistemi kullanılarak oda, rezervasyon, müşteri ve istatistik işlemleri yönetici arayüzüne aktarılmıştır.
 
 Geliştirme sürecinde veri güvenliği, fiyat hassasiyeti, kullanıcı deneyimi ve hata yönetimi dikkate alınmıştır. Son entegrasyon ve CI kontrollerinin ardından yönetici panelinin ana projeyle birleştirilmesi hedeflenmektedir.
-## Son Revizyon Doğrulamaları
 
-- 960×640 pencere kontrolü başarılı.
-- Oda yönetimi Tab sırası başarılı.
-- Gerçek Core kayıt testleri: 5/5 başarılı.
-- Hassasiyet kaybına neden olacak fiyatlar reddedildi.
-- Ekran görüntülerinin dosya isimleri düzeltildi.
-- Önceki GitHub CI kontrolleri: 2/2 başarılı.
-- Gerçek otel veri dosyası değiştirilmedi.
-
-Diğer ekranlarda ayrıntılı klavye odak kontrolü,
-fazla kayıtla günlük durum kaydırma testi ve
-son commit için CI kontrolü henüz doğrulanmamıştır.
+[Son kabul ve test sonuçları](test-results.md)

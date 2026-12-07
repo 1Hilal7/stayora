@@ -121,4 +121,3 @@ class AdminLoginPage(ttk.Frame):
 
             self.password.delete(0, "end")
             self.password.focus_set()
-
