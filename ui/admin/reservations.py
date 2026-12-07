@@ -13,10 +13,10 @@ class ReservationsPage(ttk.Frame):
         self.entries = {}
 
         # Arama alanı
-        search = ttk.Frame(self)
+        search = ttk.Frame(self, style="Card.TFrame", padding=8)
         search.pack(fill="x", pady=5)
 
-        ttk.Label(search, text="Rezervasyon ara:").pack(side="left")
+        ttk.Label(search, text="Rezervasyon ara:", style="CardBody.TLabel").pack(side="left")
 
         self.search_entry = ttk.Entry(search, width=16)
         self.search_entry.pack(side="left", padx=5, fill="x", expand=True)
@@ -35,7 +35,7 @@ class ReservationsPage(ttk.Frame):
 
         # Rezervasyon bilgileri
         form = ttk.LabelFrame(
-            self, text="Rezervasyon Bilgileri", padding=8
+            self, text="Rezervasyon Bilgileri", style="Card.TLabelframe", padding=8
         )
         form.pack(fill="x", pady=5)
 
@@ -56,7 +56,7 @@ class ReservationsPage(ttk.Frame):
             row = index // 4 * 2
             column = index % 4
 
-            ttk.Label(form, text=title).grid(
+            ttk.Label(form, text=title, style="CardBody.TLabel").grid(
                 row=row, column=column, sticky="w", padx=4
             )
 
@@ -73,14 +73,14 @@ class ReservationsPage(ttk.Frame):
 
         actions = [
             ("Güncelle", self.update_reservation, "Primary.TButton"),
-            ("İptal Et", self.cancel, "Danger.TButton"),
-            ("Temizle", self.clear, "Secondary.TButton")
+            ("Temizle", self.clear, "Secondary.TButton"),
+            ("İptal Et", self.cancel, "Danger.TButton")
         ]
 
         for title, command, style in actions:
             ttk.Button(
                 buttons, text=title, command=command, style=style
-            ).pack(side="left", padx=4)
+            ).pack(side="right" if style == "Danger.TButton" else "left", padx=4)
 
         # Rezervasyon tablosu
         columns = (
@@ -93,7 +93,7 @@ class ReservationsPage(ttk.Frame):
             "Giriş", "Çıkış", "Kişi", "Tutar", "Durum"
         )
 
-        frame = ttk.Frame(self)
+        frame = ttk.Frame(self, style="Card.TFrame", padding=4)
         frame.pack(fill="both", expand=True)
         frame.columnconfigure(0, weight=1)
         frame.rowconfigure(0, weight=1)
@@ -105,8 +105,9 @@ class ReservationsPage(ttk.Frame):
         )
 
         for column, title in zip(columns, headings):
-            self.table.heading(column, text=title)
-            self.table.column(column, width=110, anchor="center")
+            anchor = {"id": "w", "name": "w", "price": "e"}.get(column, "center")
+            self.table.heading(column, text=title, anchor=anchor)
+            self.table.column(column, width=110, anchor=anchor)
 
         vertical = ttk.Scrollbar(
             frame, orient="vertical",
@@ -148,7 +149,7 @@ class ReservationsPage(ttk.Frame):
 
                 status = (
                     "Aktif" if record["status"] == "active"
-                    else "İptal"
+                    else "İptal Edildi"
                 )
 
                 self.table.insert("", "end", iid=rid, values=(

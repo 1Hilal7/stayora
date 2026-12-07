@@ -60,8 +60,41 @@ def apply_theme(root):
             focuscolor=[("focus", focus)],
         )
 
+    style.configure(
+        "Sidebar.TButton", anchor="w", padding=(12, 8), background=COLORS["navy"],
+        foreground=COLORS["surface"], bordercolor="#375569",
+        lightcolor=COLORS["navy"], darkcolor=COLORS["navy"],
+    )
+    style.map("Sidebar.TButton", background=[("active", "#25465A")],
+              bordercolor=[("focus", COLORS["accent"])],
+              focuscolor=[("focus", COLORS["accent"])])
+    style.configure(
+        "Active.Sidebar.TButton", background=COLORS["accent"], foreground=COLORS["navy"],
+        bordercolor=COLORS["accent"], lightcolor=COLORS["accent"], darkcolor=COLORS["accent"],
+        font=(FONT_FAMILY, 11, "bold"),
+    )
+    style.map("Active.Sidebar.TButton", background=[("active", "#E4CBA5")],
+              bordercolor=[("focus", COLORS["navy"])],
+              focuscolor=[("focus", COLORS["navy"])])
+    style.configure("Card.TLabelframe", background=COLORS["surface"],
+                    bordercolor=COLORS["border"], borderwidth=1, relief="solid")
+    style.configure("Card.TLabelframe.Label", background=COLORS["background"],
+                    foreground=COLORS["navy"], font=(FONT_FAMILY, 11, "bold"))
+    style.configure("CardMuted.TLabel", background=COLORS["surface"], foreground=COLORS["muted"])
+    style.configure("Quote.CardBody.TLabel", font=(FONT_FAMILY, 11, "bold"))
+    style.configure("Metric.TLabel", background=COLORS["surface"],
+                    foreground=COLORS["navy"], font=(FONT_FAMILY, 20, "bold"))
+    style.configure("Status.TLabel", foreground=COLORS["muted"])
+    for name in ("success", "danger"):
+        style.configure(f"{name.title()}.Status.TLabel", foreground=COLORS[name])
+        style.configure(f"{name.title()}.CardBody.TLabel", foreground=COLORS[name])
+    style.configure("Occupancy.Horizontal.TProgressbar", background=COLORS["navy"],
+                    troughcolor=COLORS["border"], lightcolor=COLORS["navy"],
+                    darkcolor=COLORS["navy"], bordercolor=COLORS["border"], thickness=10)
+
     for field in ("TEntry", "TCombobox"):
-        style.configure(field, fieldbackground=COLORS["surface"], bordercolor=COLORS["border"])
+        style.configure(field, fieldbackground=COLORS["surface"], bordercolor=COLORS["border"],
+                        padding=(6, 4))
         style.map(
             field, bordercolor=[("focus", COLORS["navy"])],
             fieldbackground=[("disabled", COLORS["background"]), ("readonly", COLORS["surface"])],
@@ -70,6 +103,8 @@ def apply_theme(root):
     style.configure("App.Treeview", background=COLORS["surface"],
                     fieldbackground=COLORS["surface"], rowheight=32)
     style.configure("App.Treeview.Heading", background=COLORS["background"],
-                    foreground=COLORS["navy"], bordercolor=COLORS["border"])
-    style.map("App.Treeview", background=[("selected", COLORS["navy"])],
+                    foreground=COLORS["navy"], bordercolor=COLORS["border"],
+                    padding=(8, 6), font=(FONT_FAMILY, 11, "bold"))
+    style.map("App.Treeview", bordercolor=[("focus", COLORS["navy"])],
+              background=[("selected", COLORS["navy"])],
               foreground=[("selected", COLORS["surface"])])

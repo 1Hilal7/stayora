@@ -7,21 +7,22 @@ class ReservationLookupPage(ttk.Frame):
     """Show reservation details and allow cancellation of an active booking."""
 
     def __init__(self, parent, service, on_availability_changed):
-        super().__init__(parent, padding=16)
+        super().__init__(parent)
         self.service = service
         self.on_availability_changed = on_availability_changed
         self.active_reservation_id = None
         self.columnconfigure(0, weight=1)
 
-        lookup_form = ttk.Frame(self)
-        lookup_form.grid(row=0, column=0, sticky="w")
+        lookup_form = ttk.Frame(self, style="Card.TFrame", padding=12)
+        lookup_form.columnconfigure(0, weight=1)
+        lookup_form.grid(row=0, column=0, sticky="ew")
 
-        ttk.Label(lookup_form, text="Rezervasyon numarası").grid(
+        ttk.Label(lookup_form, text="Rezervasyon numarası", style="CardBody.TLabel").grid(
             row=0, column=0, sticky="w"
         )
         self.reservation_number_entry = ttk.Entry(lookup_form, width=28)
         self.reservation_number_entry.grid(
-            row=1, column=0, sticky="w", pady=(8, 0)
+            row=1, column=0, sticky="ew", pady=(8, 0)
         )
         ttk.Button(
             lookup_form,
@@ -30,11 +31,14 @@ class ReservationLookupPage(ttk.Frame):
             style="Primary.TButton",
         ).grid(row=1, column=1, sticky="w", padx=(8, 0), pady=(8, 0))
 
-        self.status = ttk.Label(self, wraplength=480)
+        self.status = ttk.Label(self, wraplength=480, style="Status.TLabel")
         self.status.grid(row=1, column=0, sticky="w", pady=(8, 0))
 
-        self.details = ttk.Label(self, justify="left")
-        self.details.grid(row=2, column=0, sticky="w", pady=(8, 0))
+        self.details = ttk.Label(
+            self, justify="left", style="CardBody.TLabel", padding=(16, 12)
+        )
+        self.details.grid(row=2, column=0, sticky="ew", pady=(8, 0))
+        self.details.grid_remove()
 
         self.cancel_button = ttk.Button(
             self,
@@ -45,6 +49,7 @@ class ReservationLookupPage(ttk.Frame):
 
     def lookup_reservation(self):
         self.status.configure(text="")
+        self.details.grid_remove()
         self.details.configure(text="")
         self.active_reservation_id = None
         self.cancel_button.grid_remove()
@@ -84,7 +89,9 @@ class ReservationLookupPage(ttk.Frame):
         nightly_price = f"{reservation['nightly_price']:,.2f}".translate(separators)
         total_price = f"{reservation['total_price']:,.2f}".translate(separators)
 
+        indicator = "Success" if reservation["status"] == "active" else "Danger"
         self.details.configure(
+            style=f"{indicator}.CardBody.TLabel",
             text=(
                 f"Rezervasyon numarası: {reservation['reservation_id']}\n"
                 f"Müşteri: {reservation['first_name']} {reservation['last_name']}\n"
@@ -101,6 +108,7 @@ class ReservationLookupPage(ttk.Frame):
             )
         )
 
+        self.details.grid()
         if reservation["status"] == "active":
             self.active_reservation_id = reservation["reservation_id"]
             self.cancel_button.grid(row=3, column=0, sticky="w", pady=(16, 0))

@@ -11,11 +11,11 @@ class DailyStatusPage(ttk.Frame):
         self.service = service
 
         # Tarih filtresi
-        filters = ttk.Frame(self)
+        filters = ttk.Frame(self, style="Card.TFrame", padding=8)
         filters.pack(fill="x", pady=5)
 
         ttk.Label(
-            filters, text="Tarih (YYYY-MM-DD)"
+            filters, text="Tarih (YYYY-MM-DD)", style="CardBody.TLabel"
         ).pack(side="left", padx=5)
 
         self.date_entry = ttk.Entry(filters, width=14)
@@ -29,11 +29,11 @@ class DailyStatusPage(ttk.Frame):
 
         self.date_entry.bind("<Return>", lambda event: self.refresh())
 
-        self.summary = ttk.Label(self, style="Title.TLabel")
-        self.summary.pack(pady=8)
+        self.summary = ttk.Label(self, style="Subtitle.TLabel")
+        self.summary.pack(anchor="w", pady=8)
 
         # Günlük durum tablosu
-        frame = ttk.Frame(self)
+        frame = ttk.Frame(self, style="Card.TFrame", padding=4)
         frame.pack(fill="both", expand=True)
 
         frame.columnconfigure(0, weight=1)
@@ -151,9 +151,9 @@ class ReportsPage(ttk.Frame):
                 sticky="nsew", padx=5, pady=5
             )
 
-            ttk.Label(card, text=title).pack(anchor="w")
+            ttk.Label(card, text=title, style="CardMuted.TLabel").pack(anchor="w")
 
-            label = ttk.Label(card, style="Title.TLabel")
+            label = ttk.Label(card, style="Metric.TLabel")
             label.pack(anchor="w", pady=5)
 
             self.labels[key] = label

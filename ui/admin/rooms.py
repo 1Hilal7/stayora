@@ -20,14 +20,14 @@ class RoomsPage(ttk.Frame):
         self.rooms = {}
 
         # Oda bilgileri
-        form = ttk.LabelFrame(self, text="Oda Bilgileri", padding=8)
+        form = ttk.LabelFrame(self, text="Oda Bilgileri", style="Card.TLabelframe", padding=8)
         form.pack(fill="x", pady=5)
 
         fields = ["Oda Numarası", "Oda Türü", "Kapasite", "Gecelik Fiyat"]
 
         for i, title in enumerate(fields):
             form.columnconfigure(i, weight=1)
-            ttk.Label(form, text=title).grid(row=0, column=i)
+            ttk.Label(form, text=title, style="CardBody.TLabel").grid(row=0, column=i)
 
         self.room_number = ttk.Entry(form, width=10)
         self.room_type = ttk.Combobox(
@@ -57,21 +57,21 @@ class RoomsPage(ttk.Frame):
         actions = [
             ("Oda Ekle", self.add_room, "Primary.TButton"),
             ("Güncelle", self.update_room, "Secondary.TButton"),
-            ("Oda Sil", self.delete_room, "Danger.TButton"),
-            ("Temizle", self.clear_form, "Secondary.TButton")
+            ("Temizle", self.clear_form, "Secondary.TButton"),
+            ("Oda Sil", self.delete_room, "Danger.TButton")
         ]
 
         for title, command, style in actions:
             ttk.Button(
                 buttons, text=title, command=command, style=style
-            ).pack(side="left", padx=3)
+            ).pack(side="right" if style == "Danger.TButton" else "left", padx=3)
 
         # Durum bilgisi
-        self.status = ttk.Label(self)
+        self.status = ttk.Label(self, style="Status.TLabel")
         self.status.pack(side="bottom", anchor="w", pady=5)
 
         # Oda tablosu
-        frame = ttk.Frame(self)
+        frame = ttk.Frame(self, style="Card.TFrame", padding=4)
         frame.pack(fill="both", expand=True)
 
         frame.columnconfigure(0, weight=1)
@@ -86,8 +86,9 @@ class RoomsPage(ttk.Frame):
         )
 
         for column, title in zip(columns, fields):
-            self.table.heading(column, text=title)
-            self.table.column(column, width=140, anchor="center")
+            anchor = {"number": "w", "type": "w", "price": "e"}.get(column, "center")
+            self.table.heading(column, text=title, anchor=anchor)
+            self.table.column(column, width=140, anchor=anchor)
 
         vertical = ttk.Scrollbar(
             frame, orient="vertical",

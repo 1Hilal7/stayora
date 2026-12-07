@@ -12,10 +12,10 @@ class DashboardPage(ttk.Frame):
         self.values = {}
 
         # Tarih filtresi
-        filters = ttk.Frame(self)
+        filters = ttk.Frame(self, style="Card.TFrame", padding=8)
         filters.pack(fill="x", pady=(0, 8))
 
-        ttk.Label(filters, text="Tarih (YYYY-MM-DD)").pack(
+        ttk.Label(filters, text="Tarih (YYYY-MM-DD)", style="CardBody.TLabel").pack(
             side="left", padx=(0, 8)
         )
 
@@ -32,7 +32,7 @@ class DashboardPage(ttk.Frame):
         self.date_entry.bind("<Return>", lambda event: self.refresh())
 
         # Durum etiketi
-        self.status_label = ttk.Label(self, text="")
+        self.status_label = ttk.Label(self, style="Status.TLabel")
         self.status_label.pack(side="bottom", anchor="w", pady=4)
 
         # İstatistik kartları
@@ -48,22 +48,22 @@ class DashboardPage(ttk.Frame):
             ("total_revenue", "Toplam Gelir")
         ]
 
-        for column in range(2):
-            cards.columnconfigure(column, weight=1)
+        for column in range(3):
+            cards.columnconfigure(column, weight=1, uniform="metric")
 
         for index, (key, title) in enumerate(metrics):
             card = ttk.Frame(cards, padding=8, style="Card.TFrame")
 
             card.grid(
-                row=index // 2,
-                column=index % 2,
+                row=index // 3,
+                column=index % 3,
                 sticky="nsew",
                 padx=4, pady=4
             )
 
-            ttk.Label(card, text=title).pack(anchor="w")
+            ttk.Label(card, text=title, style="CardMuted.TLabel").pack(anchor="w")
 
-            label = ttk.Label(card, text="—", style="Title.TLabel")
+            label = ttk.Label(card, text="—", style="Metric.TLabel")
             label.pack(anchor="w", pady=(3, 0))
             self.values[key] = label
 
@@ -71,15 +71,16 @@ class DashboardPage(ttk.Frame):
         occupancy = ttk.Frame(self, padding=8, style="Card.TFrame")
         occupancy.pack(fill="x", padx=4, pady=6)
 
-        ttk.Label(occupancy, text="Doluluk Oranı").pack(anchor="w")
+        ttk.Label(occupancy, text="Doluluk Oranı", style="CardMuted.TLabel").pack(anchor="w")
 
         self.occupancy_label = ttk.Label(
-            occupancy, text="—", style="Title.TLabel"
+            occupancy, text="—", style="Metric.TLabel"
         )
         self.occupancy_label.pack(anchor="w", pady=3)
 
         self.progress = ttk.Progressbar(
-            occupancy, maximum=100, mode="determinate"
+            occupancy, maximum=100, mode="determinate",
+            style="Occupancy.Horizontal.TProgressbar"
         )
         self.progress.pack(fill="x")
 
@@ -106,7 +107,7 @@ class DashboardPage(ttk.Frame):
             )
 
             self.progress["value"] = rate
-            self.status_label.config(text="Bilgiler güncellendi.")
+            self.status_label.config(text="Bilgiler güncellendi.", style="Success.Status.TLabel")
 
         except (HotelError, ValueError, NotImplementedError) as error:
 
@@ -122,7 +123,7 @@ class DashboardPage(ttk.Frame):
                 else str(error)
             )
 
-            self.status_label.config(text="Bilgiler alınamadı.")
+            self.status_label.config(text="Bilgiler alınamadı.", style="Danger.Status.TLabel")
 
             messagebox.showerror(
                 "Bilgiler alınamadı", message, parent=self
