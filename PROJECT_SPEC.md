@@ -1,9 +1,9 @@
 # STAYORA — Ortak proje sözleşmesi v1.0
 
-Bu belge, üç geliştiricinin ayrı AI oturumlarında aynı projeyi geliştirmesi için ortak sözleşmedir. Kaynak: hocanın “Python Proje 2026_2027.docx” dosyası. Aşağıdaki adlandırma, UI renkleri, veri şeması, API ve iş akışı ekip için önerilen tasarım kararlarıdır; hocanın birebir zorunlu tuttuğu adlandırmalar değildir. Ekip lideri ve iki geliştirici onaylamadan sözleşme değiştirilmez.
+Bu belge, üç geliştiricinin ayrı AI oturumlarında aynı projeyi geliştirmesi için ortak sözleşmedir. Kaynak: hocanın “Python Proje 2026_2027.docx” dosyası. Aşağıdaki adlandırma, veri şeması, API ve iş akışı ekip için önerilen tasarım kararlarıdır; hocanın birebir zorunlu tuttuğu adlandırmalar değildir. Ekip lideri ve iki geliştirici onaylamadan sözleşme değiştirilmez.
 
 ## 1. Hedef ve sınırlar
-- Python, Tkinter/ttk, JSON, OOP; varsayılan olarak yalnızca standart kütüphane. Ortak Python sürümü önerisi 3.11+; laboratuvar bilgisayarında Tkinter ve sürüm doğrulanır. Flask, FastAPI, web arayüzü, SQLite, CustomTkinter ve dış paketler eklenmez.
+- Python, Tkinter/ttk, JSON, OOP; varsayılan olarak yalnızca standart kütüphane. Premium geliştirmede Python 3.12 veya 3.13 önerilir. Laboratuvar bilgisayarında Tkinter ve sürüm doğrulanır. Flask, FastAPI, web arayüzü, SQLite, CustomTkinter ve dış paketler eklenmez.
 - Tek Tk() ve tek mainloop(); App yönlendirmesi, Frame sayfaları ve gerektiğinde kontrollü Toplevel. GUI dışından input()/print() ile kullanıcı etkileşimi yok.
 - İngilizce kod/dosya/fonksiyon isimleri; Türkçe kullanıcı arayüzü, anlaşılır hata mesajları. OOP: Room, Reservation, JsonRepository, HotelService, App ve panel sınıfları. Liste/sözlük, koşul, döngü, fonksiyon, hata yönetimi ders düzeyinde açıkça kullanılmalı. Gereksiz framework ve soyutlama yok.
 - Önce tüm zorunlu gereksinimler, sonra ek özellikler. Ödeme, internet bağlantısı ve gerçek kimlik doğrulama altyapısı bu ders projesinin kapsamı dışındadır.
@@ -12,16 +12,17 @@ Bu belge, üç geliştiricinin ayrı AI oturumlarında aynı projeyi geliştirme
 ```text
 main.py, app.py                         Kişi 1
 core/{__init__,models,repository,hotel_service,validators,exceptions}.py  Kişi 1
-ui/{__init__,theme,components,home}.py   Kişi 1
+ui/ altındaki ortak Python dosyaları   Kişi 1
 ui/customer/{__init__,panel,rooms,booking,reservations}.py  Kişi 2
 ui/admin/{__init__,login,panel,dashboard,rooms,reservations,customers,reports}.py  Kişi 3
 data/hotel.json, README.md, .gitignore, PROJECT_SPEC.md  Kişi 1
- tests/test_core.py                     Kişi 1
+tests/test_core.py, tests/test_premium_components.py   Kişi 1
+docs/premium/, AGENTS.md, CONTRIBUTING.md   Kişi 1
  tests/test_customer.py                 Kişi 2
  tests/test_admin.py                    Kişi 3
  docs/{report,flowcharts,screenshots,presentation}/     Her kişi kendi numaralı dosyaları
 ```
-- Git dalları: `feature/core`, `feature/customer`, `feature/admin`. İlk ortak iskelet `main` üzerinde; kişi 1 API iskeleti, paketler ve UI teması hazırlar. Her kişi buradan kendi dalını açar. Ortak sözleşme/iskelet güncellemesi ekipçe duyurulur; diğer dallara alınır. `main`e doğrudan push yok, son birleştirme kişi 1 tarafından inceleme ile.
+- Premium dalları: Kişi 1 `feature/premium-core`, Kişi 2 `feature/premium-customer`, Kişi 3 `feature/premium-admin`. Tüm Premium PR'lar `feature/premium-ui` dalına açılır. Yalnız ekip lideri entegrasyon PR'larını birleştirir. Müşteri ve yönetici geliştirmeleri liderin duyurduğu aynı onaylı entegrasyon commit'inden başlar. `main` güvenli teslim dalıdır; kabulden sonra nihai birleştirmeyi lider yapar. `main` dalına doğrudan push yapılmaz.
 - Hiç kimse diğer kişinin dosyasını silmez, yeniden adlandırmaz veya düzenlemez. Dış modülde hata varsa issue/açık değişiklik talebi; değişiklik talebinde dosya, fonksiyon, neden, etkilenen taraflar.
 - UI yalnızca paylaşılan service nesnesini çağırır. JSON'a yalnızca repository yazar; iş kuralları yalnızca core'da uygulanır. Demo/mock veriler sadece yerel testlerde, final uygulamada gerçek servis zorunlu.
 - Git'e kişisel bilgiler, gerçek müşteri verisi, __pycache__, venv, geçici test JSON'ları eklenmez. `data/hotel.json` yalnızca kurgusal örnek veri; testler temp dizinde çalışır.
@@ -72,8 +73,8 @@ Tek dosya: `data/hotel.json`. UTF-8; kök nesne: `{"rooms": [...], "reservations
 ## 5. UI entegrasyon sözleşmesi
 - `App` tek root (tk.Tk) ve `service` nesnesi; `show_home()`, `show_customer()`, `show_admin_login()`, `show_admin()` ve `logout()` metotları. `show_admin()` giriş kontrolü yapar, yetkisizse login. Ana ekrana dönüş logout yapar. Ekran değişirken önceki frame destroy edilir; kayıtlar servisten yeniden okunur.
 - `HomePage`, `CustomerPanel`, `AdminLoginPage`, `AdminPanel` sınıfları `ttk.Frame` alt sınıfı; constructor `(parent, app, service)`; `app` navigasyon, `service` veri/iş mantığı. App bu sınıfları paket yollarından import eder. Alt ekranlar kendi paneli içinde Frame olarak düzenlenebilir; tek root. Alt panelde sayfa açıldığında `refresh()` ile veriler tekrar çekilir. Form başarılı mutasyondan sonra ilgili tablo yenilenir. Kullanıcıya iptal/silme öncesi onay sorulur; başarısız işlem form verisini kaybetmez.
-- `ui/theme.py`: `COLORS` sözlüğü (`navy`, `accent`, `background`, `surface`, `text`, `muted`, `border`, `success`, `danger`), `FONT_FAMILY`, `apply_theme(root)`; ttk stilleri `Primary.TButton`, `Secondary.TButton`, `Danger.TButton`, `Title.TLabel`, `Subtitle.TLabel`, `Card.TFrame`, `Sidebar.TFrame`, `App.Treeview`. `ui/components.py` ortak bileşenleri kişi 1 yazar; ihtiyaç oldukça API ortak kararla eklenir, UI kendi tema kopyasını yazmaz.
-- Renkler: navy #142C3D, accent #D8B98A, background #F4F6F8, surface #FFFFFF, text #172B3A, muted #64748B, border #DCE3E9, success #237A57, danger #B42318. Altın zemin üstünde koyu yazı. Yazı tipi platform varsayılanı (TkDefaultFont), başlık 26 pt, bölüm 18 pt, gövde 11–12 pt; boşluklar 8/16/24. Varsayılan pencere 1200×760, minimum 960×640; küçük ekranda scroll, tabloya yatay/dikey scrollbar. Grid ağırlıkları; mümkün olduğunca sabit koordinat yok.
+- `ui/theme.py`: `COLORS` sözlüğü (`navy`, `accent`, `background`, `surface`, `text`, `muted`, `border`, `success`, `danger`, `success-soft`, `accent-soft`, `danger-soft`), `FONT_FAMILY`, `SPACING`, `apply_theme(root)`; ttk stilleri `Primary.TButton`, `Secondary.TButton`, `Danger.TButton`, `Title.TLabel`, `Subtitle.TLabel`, `Card.TFrame`, `Sidebar.TFrame`, `App.Treeview`. `ui/components.py` ortak bileşenleri kişi 1 yazar; ihtiyaç oldukça API ortak kararla eklenir, UI kendi tema kopyasını yazmaz.
+- Premium palet ve bileşen kuralları [ortak sözleşmede](docs/premium/COMMON_SPEC.md#d-ortak-tasarım-stayora-premium), uygulanan API'ler [bileşen belgesinde](docs/premium/COMPONENTS.md). Altın zeminde lacivert yazı kullanılır. Başlıklar Georgia veya platform serifi, formlar, tablolar ve gövde metni TkDefaultFont kullanır. Boşluklar 4/8/12/16/24/32. Varsayılan pencere 1200×760, minimum 960×640; küçük ekranda scroll, tabloya yatay/dikey scrollbar. Grid ağırlıkları; mümkün olduğunca sabit koordinat yok.
 - Türkçe etiketler, `YYYY-MM-DD` tarih yardım metni; fiyat `1.500,00 TL`, durum `Aktif`/`İptal Edildi`. Giriş alanlarında net etiket; butonlar gerçek fonksiyona bağlı; boş sonuç/başarı/hata durumları; klavye Tab sırası ve görünür focus. Renk tek başına durum göstergesi olmaz.
 - Müşteri: üst marka barı, sade yatay navigasyon, oda arama alanı ve düzenli tablo, rezervasyon özeti sağda veya alt bölümde; admin: koyu sol menü, açık içerik, KPI kartları, tablolar, tarih filtresi ve özetler. Grafik için dış paket yok; gerekirse Tkinter Canvas ile çubuk grafik (temel işlevlerden sonra).
 
