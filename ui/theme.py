@@ -1,48 +1,62 @@
-from tkinter import ttk
+from tkinter import font, ttk
 
 
 COLORS = {
     "navy": "#142C3D",
-    "accent": "#D8B98A",
-    "background": "#F4F6F8",
+    "accent": "#C9A875",
+    "background": "#F7F4EE",
     "surface": "#FFFFFF",
-    "text": "#172B3A",
+    "text": "#242C35",
     "muted": "#64748B",
-    "border": "#DCE3E9",
-    "success": "#237A57",
+    "border": "#E5DED3",
+    "success": "#34765E",
     "danger": "#B42318",
+    "success-soft": "#E2EEE6",
+    "accent-soft": "#F1E7D3",
+    "danger-soft": "#F8E3E3",
 }
 FONT_FAMILY = "TkDefaultFont"
+SPACING = (4, 8, 12, 16, 24, 32)
+
+
+def _heading_family(root):
+    families = {family.casefold(): family for family in font.families(root)}
+    for candidate in ("georgia", "times new roman", "times", "liberation serif", "dejavu serif"):
+        if candidate in families:
+            return families[candidate]
+    # Tk resolves this portable family alias to the platform's serif font.
+    return "Times"
 
 
 def apply_theme(root):
     style = ttk.Style(root)
     style.theme_use("clam")
+    heading = _heading_family(root)
     root.configure(background=COLORS["background"])
     style.configure(".", font=(FONT_FAMILY, 11), foreground=COLORS["text"])
     style.configure("TFrame", background=COLORS["background"])
     style.configure("TLabel", background=COLORS["background"])
-    style.configure("Title.TLabel", font=(FONT_FAMILY, 26, "bold"))
+    style.configure("Title.TLabel", font=(heading, 26))
     style.configure("Subtitle.TLabel", foreground=COLORS["muted"])
     style.configure("Card.TFrame", background=COLORS["surface"],
                     bordercolor=COLORS["border"], borderwidth=1, relief="solid")
     style.configure("Sidebar.TFrame", background=COLORS["navy"])
     style.configure("Brand.TLabel", background=COLORS["navy"],
-                    foreground=COLORS["surface"], font=(FONT_FAMILY, 26, "bold"))
+                    foreground=COLORS["surface"], font=(heading, 26))
     style.configure("BrandSubtitle.TLabel", background=COLORS["navy"],
                     foreground=COLORS["accent"], font=(FONT_FAMILY, 12))
     style.configure("Section.TLabel", background=COLORS["surface"],
-                    font=(FONT_FAMILY, 18, "bold"))
+                    font=(heading, 18))
     style.configure("CardBody.TLabel", background=COLORS["surface"])
     style.configure("HomeBrand.TLabel", background=COLORS["navy"],
-                    foreground=COLORS["surface"], font=(FONT_FAMILY, 39, "bold"))
+                    foreground=COLORS["surface"], font=(heading, 48))
     style.configure("HomeBrandBody.TLabel", background=COLORS["navy"],
                     foreground=COLORS["border"], font=(FONT_FAMILY, 12))
-    style.configure("HomeTitle.TLabel", font=(FONT_FAMILY, 32, "bold"))
+    style.configure("HomeTitle.TLabel", font=(heading, 32))
 
     style.map("TButton", focuscolor=[("focus", COLORS["navy"])])
     for name, background, foreground, hover, pressed, focus in (
-        ("Primary", COLORS["accent"], COLORS["navy"], "#E4CBA5", "#C6A36F", COLORS["navy"]),
+        ("Primary", COLORS["accent"], COLORS["navy"], COLORS["accent-soft"], "#BB965E", COLORS["navy"]),
         ("Secondary", COLORS["navy"], COLORS["surface"], "#25465A", "#0D2230", COLORS["accent"]),
         ("Danger", COLORS["danger"], COLORS["surface"], "#972019", "#791B15", COLORS["surface"]),
     ):
@@ -60,22 +74,36 @@ def apply_theme(root):
             focuscolor=[("focus", focus)],
         )
 
-    style.configure(
-        "Sidebar.TButton", anchor="w", padding=(12, 8), background=COLORS["navy"],
-        foreground=COLORS["surface"], bordercolor="#375569",
-        lightcolor=COLORS["navy"], darkcolor=COLORS["navy"],
-    )
-    style.map("Sidebar.TButton", background=[("active", "#25465A")],
-              bordercolor=[("focus", COLORS["accent"])],
-              focuscolor=[("focus", COLORS["accent"])])
-    style.configure(
-        "Active.Sidebar.TButton", background=COLORS["accent"], foreground=COLORS["navy"],
-        bordercolor=COLORS["accent"], lightcolor=COLORS["accent"], darkcolor=COLORS["accent"],
-        font=(FONT_FAMILY, 11, "bold"),
-    )
-    style.map("Active.Sidebar.TButton", background=[("active", "#E4CBA5")],
-              bordercolor=[("focus", COLORS["navy"])],
-              focuscolor=[("focus", COLORS["navy"])])
+    for prefix in ("Sidebar", "Topbar"):
+        for active in (False, True):
+            button = f"{prefix}.TButton"
+            if active:
+                button = f"Active.{button}"
+            base = COLORS["accent" if active else "navy"]
+            ink = COLORS["navy" if active else "surface"]
+            focus = COLORS["navy" if active else "accent"]
+            hover = COLORS["accent-soft"] if active else "#25465A"
+            pressed = "#BB965E" if active else "#0D2230"
+            style.configure(
+                button, anchor="w", padding=(12, 8), background=base,
+                foreground=ink, bordercolor=base, lightcolor=base, darkcolor=base,
+            )
+            fills = [("disabled", COLORS["border"]), ("pressed", pressed), ("active", hover)]
+            style.map(
+                button, background=fills, lightcolor=fills, darkcolor=fills,
+                foreground=[("disabled", COLORS["muted"])],
+                bordercolor=[("disabled", COLORS["border"]), ("focus", focus)],
+                focuscolor=[("focus", focus)],
+            )
+    for tone, foreground in (("success", "success"), ("danger", "danger"), ("accent", "navy")):
+        style.configure(
+            f"{tone.title()}.Badge.TLabel", background=COLORS[f"{tone}-soft"],
+            foreground=COLORS[foreground], padding=(8, 4),
+        )
+    style.configure("TopbarBrand.TLabel", background=COLORS["navy"],
+                    foreground=COLORS["surface"], font=(heading, 22))
+    style.configure("Kpi.TLabel", background=COLORS["surface"],
+                    foreground=COLORS["navy"], font=(heading, 28))
     style.configure("Card.TLabelframe", background=COLORS["surface"],
                     bordercolor=COLORS["border"], borderwidth=1, relief="solid")
     style.configure("Card.TLabelframe.Label", background=COLORS["background"],
@@ -83,7 +111,7 @@ def apply_theme(root):
     style.configure("CardMuted.TLabel", background=COLORS["surface"], foreground=COLORS["muted"])
     style.configure("Quote.CardBody.TLabel", font=(FONT_FAMILY, 11, "bold"))
     style.configure("Metric.TLabel", background=COLORS["surface"],
-                    foreground=COLORS["navy"], font=(FONT_FAMILY, 20, "bold"))
+                    foreground=COLORS["navy"], font=(heading, 24))
     style.configure("Status.TLabel", foreground=COLORS["muted"])
     for name in ("success", "danger"):
         style.configure(f"{name.title()}.Status.TLabel", foreground=COLORS[name])

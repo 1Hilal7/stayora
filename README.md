@@ -4,23 +4,18 @@ Stayora, otel rezervasyonunu ve günlük otel yönetimini modelleyen üç kişil
 
 ## Proje durumu
 
-| Dal | Mevcut içerik |
-| --- | --- |
-| `main` (`335db24`) | İlk uygulama iskeleti ve birleştirilmiş Core. 18 servis metodu kullanılabilir. Müşteri ve yönetim iş ekranları bu sürümde geçici sayfalardır. |
-| `feature/core` (`e81028b` uygulama revizyonu) | Core ile birlikte C06.1 ortak tema ve tamamlanmış ana ekran. C06.2 teslim belgeleri bu dal için hazırlanmıştır. |
-| `feature/customer` (`5bcefd8`) | Oda listesi, tarih ve kişi sayısıyla uygunluk araması, seçimin rezervasyon formuna aktarılması, fiyat ön izlemesi, onaylı kayıt, numarayla sorgulama ve iptal. Son revizyon ve entegrasyon bekleniyor. |
-| `feature/admin` (`80d8f04`) | Yönetici girişi, özet paneli, oda ekleme/düzenleme/silme, rezervasyon arama ve güncelleme, müşteri listesi, günlük durum ve istatistik. Son revizyon ve entegrasyon bekleniyor. |
-
-Uzak dal uçları C06.2 incelemesinde GitHub üzerinden doğrulandı. Aşağıdaki çalıştırma komutları Core ve ortak arayüz sürümünü açar. Nihai panel kabulü birleşik sürümde yapılacaktır.
+`main` tamamlanmış müşteri ve yönetim ekranlarını içeren güvenli teslim dalıdır. Premium çalışma `feature/premium-ui` üzerinde birleştirilir. P01 Core dalı ortak tema, ana giriş ekranı ve yeniden kullanılabilir Tkinter bileşenlerini sağlar.
 
 ## Kurulum ve çalıştırma
 
-Python **3.11 veya üzeri** ve çalışan Tkinter desteği kullanın. CI, Ubuntu üzerinde Python 3.12 ve `python3-tk` kullanacak şekilde yapılandırılmıştır. Uygulama Python standart kütüphanesi, Tkinter/ttk ve JSON kullanır.
+Premium geliştirme için Python **3.12 veya 3.13** ve çalışan Tkinter desteği kullanın. CI, Ubuntu üzerinde Python 3.12 ve `python3-tk` kullanacak şekilde yapılandırılmıştır. Uygulama Python standart kütüphanesi, Tkinter/ttk ve JSON kullanır.
 
 ```sh
-git clone --branch feature/core https://github.com/1Hilal7/stayora.git
+git clone https://github.com/1Hilal7/stayora.git
 cd stayora
 ```
+
+Premium Core dalı yerelde hazırsa `git switch feature/premium-core` ile P01 arayüzünü açın. Entegrasyon akışı [katkı rehberinde](CONTRIBUTING.md).
 
 ### Windows
 
@@ -46,7 +41,7 @@ python3 main.py
 python3 -m unittest discover -s tests -v
 ```
 
-`_tkinter` bulunamıyorsa Tk desteği olan Python kurulumunu seçin ve komutların aynı yorumlayıcıyı kullandığını kontrol edin. Birim testleri görünür pencere açmaz, ancak Tkinter modülünü içe aktarır. [Python Tkinter belgesi](https://docs.python.org/3/library/tkinter.html) · [Windows yükleyicileri](https://www.python.org/downloads/windows/) · [macOS yükleyicileri](https://www.python.org/downloads/macos/)
+`_tkinter` bulunamıyorsa Tk desteği olan Python kurulumunu seçin ve komutların aynı yorumlayıcıyı kullandığını kontrol edin. Test paketi gerçek Tk kontrolleri için pencere açabilir. Görüntü sunucusu bulunmadığında Tk testleri atlanabilir. [Python Tkinter belgesi](https://docs.python.org/3/library/tkinter.html) · [Windows yükleyicileri](https://www.python.org/downloads/windows/) · [macOS yükleyicileri](https://www.python.org/downloads/macos/)
 
 **Demo yönetici hesabı** — Kullanıcı adı `admin`, parola `Stayora123!`. Giriş yetkisi uygulama oturumunun belleğinde tutulur.
 
@@ -62,7 +57,8 @@ ui/customer/            Müşteri ekranları
 ui/admin/               Yönetim ekranları ve giriş
 data/hotel.json         Kurgusal otel verisi
 tests/                  Core ve panel testleri
-docs/core/              Core, ortak arayüz ve mimari belgeleri
+docs/core/              Core ve mimari belgeleri
+docs/premium/           Premium sözleşmesi, bileşen API'leri ve entegrasyon
 docs/flowcharts/        Altı akış şemasının DOT ve SVG dosyaları
 docs/report/            Kabul matrisi ve birleşik rapor taslağı
 ```
@@ -75,15 +71,14 @@ Uygulama veriyi proje kökündeki UTF-8 `data/hotel.json` dosyasında `rooms` ve
 
 | Geliştirici | Dal | Sorumluluk |
 | --- | --- | --- |
-| Kişi 1 | `feature/core` | Servisler, kalıcılık, uygulama kabuğu, ortak tema ve teslim entegrasyonu |
-| Kişi 2 | `feature/customer` | Müşteri ekranları, testleri ve modül belgeleri |
-| Kişi 3 | `feature/admin` | Yönetim ekranları, testleri ve modül belgeleri |
+| Kişi 1 | `feature/premium-core` | Servisler, kalıcılık, uygulama kabuğu, ortak tema ve teslim entegrasyonu |
+| Kişi 2 | `feature/premium-customer` | Müşteri ekranları, testleri ve modül belgeleri |
+| Kişi 3 | `feature/premium-admin` | Yönetim ekranları, testleri ve modül belgeleri |
 
-[Proje sözleşmesi](PROJECT_SPEC.md) · [Ortak arayüz doğrulaması](docs/core/c06_shared_ui.md) · [Kabul matrisi](docs/report/requirements-matrix.md) · [Birleşik rapor taslağı ve altı şema](docs/report/report-outline.md)
+[Proje sözleşmesi](PROJECT_SPEC.md) · [Premium bileşenleri](docs/premium/COMPONENTS.md) · [Premium entegrasyonu](docs/premium/IMPLEMENTATION.md) · [Kabul matrisi](docs/report/requirements-matrix.md) · [Birleşik rapor taslağı ve altı şema](docs/report/report-outline.md)
 
 ## Bilinen sınırlar
 
 - Demo hesap kaynak kodundadır. Rezervasyon kimliğiyle yapılan müşteri sorgusu ve iptali ek kimlik doğrulaması istemez. Veri dosyasında erişim kontrolü veya şifreleme uygulanmaz.
 - Tek yerel JSON dosyası kullanılır. Ayrı uygulama süreçleri arasında yazma kilidi yoktur. Çalışan servis dışarıdan yapılan dosya değişikliklerini otomatik yüklemez.
 - Rapordaki toplam gelir, iptal edilmemiş rezervasyon tutarlarının toplamıdır. Geçmiş tarihli iptal edilmemiş kayıtlar aktif kalır ve doluluğa yalnızca kendi tarih aralıklarında katılır.
-- Son müşteri ve yönetim revizyonlarının birleşik testleri, laboratuvar makinesinde açılış ve güncel ekran görüntüleri teslim öncesinde bekleniyor.

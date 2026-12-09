@@ -114,14 +114,18 @@ class SharedUiTests(unittest.TestCase):
 
     def test_theme_retains_panel_style_sizes_and_maps_focus(self):
         root = Mock()
-        with patch("ui.theme.ttk.Style") as create_style:
+        with (
+            patch("ui.theme.ttk.Style") as create_style,
+            patch("ui.theme.font.families", return_value=("Georgia", "Times")),
+        ):
             apply_theme(root)
 
         style = create_style.return_value
         style.theme_use.assert_called_once_with("clam")
         settings = {call.args[0]: call.kwargs for call in style.configure.call_args_list}
         states = {call.args[0]: call.kwargs for call in style.map.call_args_list}
-        self.assertEqual(settings["Title.TLabel"]["font"], ("TkDefaultFont", 26, "bold"))
+        self.assertEqual(settings["Title.TLabel"]["font"], ("Georgia", 26))
+        self.assertEqual(settings["."]["font"], ("TkDefaultFont", 11))
         self.assertEqual(settings["App.Treeview"]["rowheight"], 32)
         for name in ("Primary.TButton", "Secondary.TButton", "Danger.TButton"):
             with self.subTest(style=name):
