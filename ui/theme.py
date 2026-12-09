@@ -49,10 +49,14 @@ def apply_theme(root):
                     font=(heading, 18))
     style.configure("CardBody.TLabel", background=COLORS["surface"])
     style.configure("HomeBrand.TLabel", background=COLORS["navy"],
-                    foreground=COLORS["surface"], font=(heading, 48))
+                    foreground=COLORS["surface"], font=(heading, 56))
     style.configure("HomeBrandBody.TLabel", background=COLORS["navy"],
                     foreground=COLORS["border"], font=(FONT_FAMILY, 12))
-    style.configure("HomeTitle.TLabel", font=(heading, 32))
+    style.configure("HomeTitle.TLabel", font=(heading, 36))
+    style.configure("HomeEyebrow.TLabel", foreground=COLORS["navy"],
+                    font=(FONT_FAMILY, 10, "bold"))
+    style.configure("HomeSignature.TLabel", background=COLORS["navy"],
+                    foreground=COLORS["accent"], font=(FONT_FAMILY, 10))
 
     style.map("TButton", focuscolor=[("focus", COLORS["navy"])])
     for name, background, foreground, hover, pressed, focus in (

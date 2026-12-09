@@ -13,7 +13,7 @@ from ui.admin.login import AdminLoginPage
 from ui.admin.panel import AdminPanel
 from ui.components import (
     BarChart, Card, DonutChart, KPICard, PageHeading, RoomIllustration,
-    ScrollableFrame, Sidebar, StatusBadge, Topbar, draw_icon,
+    ScrollableFrame, Sidebar, StatusBadge, Topbar, draw_icon, draw_logo,
 )
 from ui.customer.panel import CustomerPanel
 from ui.home import HomePage
@@ -38,6 +38,38 @@ class PremiumTkTests(TestCase):
         self.assertGreaterEqual(y, 0)
         self.assertLessEqual(x + widget.winfo_width(), container.winfo_width())
         self.assertLessEqual(y + widget.winfo_height(), container.winfo_height())
+
+    @staticmethod
+    def _descendants(parent):
+        for child in parent.winfo_children():
+            yield child
+            yield from PremiumTkTests._descendants(child)
+
+    def test_logo_scales_with_five_distinct_gold_stars(self):
+        canvas = tk.Canvas(self.root)
+        for size in (40, 56, 152):
+            with self.subTest(size=size):
+                canvas.delete("all")
+                items = draw_logo(canvas, 12, 18, size)
+                self.assertIsInstance(items, tuple)
+                self.assertEqual(items, canvas.find_all())
+                stars = canvas.find_withtag("stayora-star")
+                self.assertEqual(len(stars), 5)
+                last_right = 12
+                for star in stars:
+                    self.assertEqual(canvas.type(star), "polygon")
+                    self.assertEqual(canvas.itemcget(star, "fill"), COLORS["accent"])
+                    coordinates = canvas.coords(star)
+                    horizontal, vertical = coordinates[::2], coordinates[1::2]
+                    self.assertGreater(min(horizontal), last_right)
+                    self.assertGreater(min(vertical), 18 + size * .75)
+                    self.assertLess(max(vertical), 18 + size)
+                    last_right = max(horizontal)
+                x1, y1, x2, y2 = canvas.bbox("all")
+                self.assertGreaterEqual(x1, 12)
+                self.assertGreaterEqual(y1, 18)
+                self.assertLessEqual(x2, 12 + size)
+                self.assertLessEqual(y2, 18 + size)
 
     def test_sidebar_selection_and_exit(self):
         navigate, exit_command = Mock(), Mock()
@@ -87,27 +119,40 @@ class PremiumTkTests(TestCase):
         page = HomePage(self.root, app, None)
         page.pack(fill="both", expand=True)
 
-        def buttons(parent):
-            for child in parent.winfo_children():
-                if isinstance(child, ttk.Button):
-                    yield child
-                yield from buttons(child)
-
-        customer, admin = buttons(page)
+        widgets = list(self._descendants(page))
+        customer, admin = (widget for widget in widgets if isinstance(widget, ttk.Button))
+        canvases = [widget for widget in widgets if isinstance(widget, tk.Canvas)]
+        labels = [widget for widget in widgets if isinstance(widget, ttk.Label)]
+        self.assertIn("Konaklamanın\nyeni deneyimi.", [label.cget("text") for label in labels])
+        self.assertEqual(customer.cget("style"), "Primary.TButton")
+        self.assertEqual(admin.cget("style"), "Secondary.TButton")
         for size in ("960x640", "1200x760", "1440x900"):
             with self.subTest(size=size):
                 self.root.geometry(size)
                 self.root.update()
                 self.assertEqual(f"{page.winfo_width()}x{page.winfo_height()}", size)
-                for button in (customer, admin):
-                    self._assert_inside(button, page)
+                for widget in (*labels, *canvases, customer, admin):
+                    self._assert_inside(widget, widget.master)
+                    self._assert_inside(widget, page)
+                    self.assertGreaterEqual(widget.winfo_width(), widget.winfo_reqwidth())
+                    self.assertGreaterEqual(widget.winfo_height(), widget.winfo_reqheight())
+                self.assertEqual(customer.winfo_width(), admin.winfo_width())
+                self.assertEqual(customer.master.winfo_height(), admin.master.winfo_height())
+                self.assertEqual(sum(len(canvas.find_withtag("stayora-star")) for canvas in canvases), 5)
+                for canvas in canvases:
+                    x1, y1, x2, y2 = canvas.bbox("all")
+                    self.assertGreaterEqual(x1, 0)
+                    self.assertGreaterEqual(y1, 0)
+                    self.assertLessEqual(x2, canvas.winfo_width())
+                    self.assertLessEqual(y2, canvas.winfo_height())
                 customer.focus_force()
                 self.root.update()
                 self.assertEqual(self.root.focus_get(), customer)
                 self.assertEqual(customer.tk_focusNext(), admin)
                 self.assertEqual(admin.tk_focusPrev(), customer)
         customer.event_generate("<Return>")
-        admin.invoke()
+        admin.focus_force()
+        admin.event_generate("<Return>")
         app.show_customer.assert_called_once_with()
         app.show_admin_login.assert_called_once_with()
 
@@ -267,7 +312,9 @@ class PremiumTkTests(TestCase):
             for size in ("960x640", "1200x760", "1440x900"):
                 with self.subTest(size=size):
                     self.root.geometry(size)
-                    app.show_customer()
+                    customer_entry, _ = (widget for widget in self._descendants(app.page)
+                                         if isinstance(widget, ttk.Button))
+                    customer_entry.invoke()
                     self.assertIsInstance(app.page, CustomerPanel)
                     self.root.update()
                     for name, button in app.page.sidebar.buttons.items():
@@ -277,7 +324,9 @@ class PremiumTkTests(TestCase):
                         self.assertEqual(app.page.heading.title.cget("text"), name)
                     app.page.sidebar.exit_button.invoke()
                     self.assertIsInstance(app.page, HomePage)
-                    app.show_admin()
+                    _, admin_entry = (widget for widget in self._descendants(app.page)
+                                      if isinstance(widget, ttk.Button))
+                    admin_entry.invoke()
                     self.assertIsInstance(app.page, AdminLoginPage)
                     self.assertTrue(service.login(username="admin", password="Stayora123!"))
                     app.show_admin()
