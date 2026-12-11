@@ -17,13 +17,17 @@ class ReservationLookupPage(ttk.Frame):
         lookup_form.columnconfigure(0, weight=1)
         lookup_form.grid(row=0, column=0, sticky="ew")
 
-        ttk.Label(lookup_form, text="Rezervasyon numarası", style="CardBody.TLabel").grid(
-            row=0, column=0, sticky="w"
-        )
+        ttk.Label(
+            lookup_form,
+            text="Rezervasyon numarası",
+            style="CardBody.TLabel",
+        ).grid(row=0, column=0, sticky="w")
+
         self.reservation_number_entry = ttk.Entry(lookup_form, width=28)
         self.reservation_number_entry.grid(
             row=1, column=0, sticky="ew", pady=(8, 0)
         )
+
         ttk.Button(
             lookup_form,
             text="Sorgula",
@@ -46,6 +50,16 @@ class ReservationLookupPage(ttk.Frame):
             command=self.cancel_reservation,
             style="Danger.TButton",
         )
+        self.copy_button = ttk.Button(
+            self,
+            text="Numarayı Kopyala",
+            style="Secondary.TButton",
+        )
+
+    def copy_reservation_number(self, reservation_id):
+        self.clipboard_clear()
+        self.clipboard_append(reservation_id)
+        self.status.configure(text="Rezervasyon numarası kopyalandı.")
 
     def lookup_reservation(self):
         self.status.configure(text="")
@@ -53,6 +67,7 @@ class ReservationLookupPage(ttk.Frame):
         self.details.configure(text="")
         self.active_reservation_id = None
         self.cancel_button.grid_remove()
+        self.copy_button.grid_remove()
 
         reservation_id = self.reservation_number_entry.get().strip()
         if not reservation_id:
@@ -85,6 +100,8 @@ class ReservationLookupPage(ttk.Frame):
             "active": "Aktif",
             "cancelled": "İptal Edildi",
         }
+
+        reservation_id = reservation["reservation_id"]
         separators = str.maketrans(",.", ".,")
         nightly_price = f"{reservation['nightly_price']:,.2f}".translate(separators)
         total_price = f"{reservation['total_price']:,.2f}".translate(separators)
@@ -93,7 +110,7 @@ class ReservationLookupPage(ttk.Frame):
         self.details.configure(
             style=f"{indicator}.CardBody.TLabel",
             text=(
-                f"Rezervasyon numarası: {reservation['reservation_id']}\n"
+                f"Rezervasyon numarası: {reservation_id}\n"
                 f"Müşteri: {reservation['first_name']} {reservation['last_name']}\n"
                 f"Telefon: {reservation['phone']}\n"
                 f"Oda: {reservation['room_number']} "
@@ -105,12 +122,17 @@ class ReservationLookupPage(ttk.Frame):
                 f"Gecelik fiyat: {nightly_price} TL\n"
                 f"Toplam: {total_price} TL\n"
                 f"Durum: {statuses[reservation['status']]}"
-            )
+            ),
         )
-
         self.details.grid()
+
+        self.copy_button.configure(
+            command=lambda: self.copy_reservation_number(reservation_id)
+        )
+        self.copy_button.grid(row=4, column=0, sticky="w", pady=(8, 0))
+
         if reservation["status"] == "active":
-            self.active_reservation_id = reservation["reservation_id"]
+            self.active_reservation_id = reservation_id
             self.cancel_button.grid(row=3, column=0, sticky="w", pady=(16, 0))
         else:
             self.active_reservation_id = None

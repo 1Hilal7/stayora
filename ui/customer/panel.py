@@ -1,6 +1,6 @@
 from tkinter import ttk
 
-from ui.components import PageHeading, Sidebar
+from ui.components import PageHeading, Topbar
 
 from ui.customer.booking import BookingPage
 from ui.customer.rooms import RoomSearchPage, RoomsPage
@@ -12,8 +12,8 @@ class CustomerPanel(ttk.Frame):
 
     def __init__(self, parent, app, service):
         super().__init__(parent)
-        self.columnconfigure(1, weight=1)
-        self.rowconfigure(0, weight=1)
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(1, weight=1)
 
         self.descriptions = {
             "Odalar": "Oda tiplerini, kapasiteleri ve gecelik fiyatları inceleyin.",
@@ -21,19 +21,29 @@ class CustomerPanel(ttk.Frame):
             "Rezervasyon Yap": "Konaklama bilgilerini girin ve fiyat teklifini inceleyin.",
             "Rezervasyon Sorgula": "Rezervasyon numaranızla kaydınızın durumunu görüntüleyin.",
         }
-        self.sidebar = Sidebar(
-            self, "Müşteri Paneli", self.descriptions, self.show_page,
+        menu_pages = (
+            "Odalarımız",
+            "Uygun Oda Ara",
+            "Rezervasyon Yap",
+            "Rezervasyon Sorgula",
+        )
+        self.topbar = Topbar(
+            self, "Müşteri Paneli", menu_pages, self.show_page,
             "Ana Sayfa", app.show_home,
         )
-        self.sidebar.grid(row=0, column=0, sticky="ns")
+        # Keep the existing navigation reference for integration callers.
+        self.sidebar = self.topbar
+        self.topbar.grid(row=0, column=0, sticky="ew")
+
         content = ttk.Frame(self, padding=(20, 16))
-        content.grid(row=0, column=1, sticky="nsew")
+        content.grid(row=1, column=0, sticky="nsew")
         content.columnconfigure(0, weight=1)
         content.rowconfigure(3, weight=1)
         self.heading = PageHeading(content)
         self.heading.grid(row=0, column=0, sticky="ew", pady=(0, 12))
 
         self.rooms_page = RoomsPage(content, service)
+        self.rooms_page.enable_catalog_cards()
         self.room_search_page = RoomSearchPage(
             content, service, self.open_booking_for_room
         )
@@ -46,8 +56,12 @@ class CustomerPanel(ttk.Frame):
         self.show_page("Odalar")
 
     def show_page(self, title):
-        self.heading.show(title, self.descriptions[title])
-        self.sidebar.select(title)
+        if title == "Odalarımız":
+            title = "Odalar"
+
+        menu_title = "Odalarımız" if title == "Odalar" else title
+        self.heading.show(menu_title, self.descriptions[title])
+        self.topbar.select(menu_title)
         self.rooms_page.grid_remove()
         self.room_search_page.grid_remove()
         self.booking_page.grid_remove()
