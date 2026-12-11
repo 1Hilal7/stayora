@@ -1,3 +1,4 @@
+import tkinter as tk
 import unittest
 from functools import partial
 from tkinter import ttk
@@ -14,6 +15,100 @@ from ui.customer.rooms import RoomSearchPage, RoomsPage
 class CustomerBootstrapTests(unittest.TestCase):
     def test_customer_panel_is_a_frame(self):
         self.assertTrue(issubclass(CustomerPanel, ttk.Frame))
+
+
+class RoomTableScrollTests(unittest.TestCase):
+    def setUp(self):
+        try:
+            self.root = tk.Tk()
+        except tk.TclError as error:
+            self.skipTest(str(error))
+        self.addCleanup(self.root.destroy)
+        self.root.geometry("300x300")
+        ttk.Style(self.root).configure("App.Treeview", rowheight=32)
+        service = Mock()
+        service.list_rooms.return_value = [
+            dict(room_number=str(i), room_type="single", capacity=1, nightly_price=100)
+            for i in range(101, 121)
+        ]
+        self.page = RoomsPage(self.root, service)
+        self.page.pack(fill="both", expand=True)
+        self.page.enable_catalog_cards()
+        self.page.refresh()
+        self.table = self.page.table
+        self.root.update()
+
+    def test_wheel_and_scrollbars_after_view_switch(self):
+        self.page.show_catalog_view("cards")
+        self.root.update()
+        canvas = self.page.catalog_scroller.canvas
+        before = canvas.yview()
+        self.page.show_catalog_view("table")
+        self.root.update()
+        self.table.event_generate("<MouseWheel>", delta=-120, x=40, y=60)
+        self.root.update()
+        self.assertGreater(self.table.yview()[0], 0)
+        self.assertEqual(canvas.yview(), before)
+        for bar, view in ((self.page.vertical_scroll, self.table.yview),
+                          (self.page.horizontal_scroll, self.table.xview)):
+            self.root.tk.call(bar.cget("command"), "moveto", 1)
+            self.root.update()
+            self.assertGreater(view()[0], 0)
+            self.assertEqual(bar.get(), view())
+        rows = self.table.get_children()
+        self.assertEqual(len(rows), 20)
+        for row in reversed(rows):
+            self.table.see(row)
+            self.root.update_idletasks()
+            self.assertTrue(self.table.bbox(row))
+
+    def test_aqua_scroll_follows_pointer_before_and_after_click(self):
+        if self.root.tk.call("tk", "windowingsystem") != "aqua" or tk.TkVersion < 9:
+            self.skipTest("Aqua Tk 9 gerekli")
+        button = self.page.grid_slaves(row=4)[0].winfo_children()[1]
+        button.focus_force()
+        self.root.update()
+        for focused in (button, self.table):
+            if focused is self.table:
+                self.table.event_generate("<ButtonPress-1>", x=50, y=60)
+                self.table.event_generate("<ButtonRelease-1>", x=50, y=60)
+                self.root.update()
+            for sequence, delta in (("<TouchpadScroll>", 65504), ("<MouseWheel>", -40)):
+                self.table.yview_moveto(0)
+                self.root.update()
+                focused.event_generate(
+                    sequence, delta=delta,
+                    x=self.table.winfo_rootx() + 50 - focused.winfo_rootx(),
+                    y=self.table.winfo_rooty() + 60 - focused.winfo_rooty(),
+                )
+                self.root.update()
+                self.assertIs(self.root.focus_get(), focused)
+                self.assertAlmostEqual(self.table.yview()[0], 1 / 20)
+        self.table.event_generate("<TouchpadScroll>", delta=65504, x=5, y=-5)
+        self.root.update()
+        self.assertAlmostEqual(self.table.yview()[0], 1 / 20)
+
+        self.page.show_catalog_view("cards")
+        self.root.update()
+        scroller = self.page.catalog_scroller
+        scroller.content.event_generate("<TouchpadScroll>", delta=65512, x=40, y=60)
+        self.root.update()
+        self.assertGreater(scroller.canvas.yview()[0], 0)
+        self.assertAlmostEqual(self.table.yview()[0], 1 / 20)
+
+    def test_aqua_touchpad_handles_each_event_once(self):
+        if self.root.tk.call("tk", "windowingsystem") != "aqua" or tk.TkVersion < 9:
+            self.skipTest("Aqua Tk 9 gerekli")
+        # Replay the first three packed deltas captured on the MacBook.
+        for serial, delta, expected in ((1, 65535, 0), (2, -14, 0), (3, 131051, 1),
+                                        (5, 32, 0)):
+            self.table.event_generate("<TouchpadScroll>", delta=delta, serial=serial, x=50, y=60)
+            self.root.update()
+            self.assertAlmostEqual(self.table.yview()[0], expected / 20)
+        self.table.event_generate("<TouchpadScroll>", delta=-10 << 16, x=50, y=60)
+        self.root.update()
+        self.assertGreater(self.table.xview()[0], 0)
+        self.assertEqual(self.table.yview()[0], 0)
 
 
 class RoomSearchTests(unittest.TestCase):

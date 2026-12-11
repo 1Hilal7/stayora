@@ -74,11 +74,67 @@ class RoomsPage(ttk.Frame):
             yscrollcommand=self.vertical_scroll.set,
             xscrollcommand=self.horizontal_scroll.set,
         )
+        # Aqua Tk 9 filters Treeview touchpad events by serial number.
+        if self.tk.call("tk", "windowingsystem") == "aqua" and self.tk.call(
+            "info", "commands", "::tk::PreciseScrollDeltas"
+        ):
+            self._scroll_pixels = {}
+            top = self.winfo_toplevel()
+            for sequence in ("<TouchpadScroll>", "<MouseWheel>"):
+                def route(event, sequence=sequence):
+                    return self._route_scroll(event, sequence)
+
+                self.table.bind(sequence, route)
+                binding = top.bind(sequence, route, add="+")
+                self.bind("<Destroy>", lambda e, s=sequence, b=binding: top.unbind(s, b),
+                          add="+")
         self.status = ttk.Label(self, style="CardMuted.TLabel")
         self.status.grid(row=2, column=0, sticky="w", pady=(8, 0))
         self.room_count = ttk.Label(self, style="CardBody.TLabel")
         self.room_count.grid(row=3, column=0, sticky="w", pady=(8, 0))
         self.catalog_scroller = None
+
+    def _route_scroll(self, event, sequence):
+        target = self.winfo_containing(event.x_root, event.y_root)
+        if target is self.table:
+            if sequence == "<TouchpadScroll>":
+                return self._scroll_touchpad(event, self.table)
+            if event.widget is self.table:
+                return None  # Native Treeview wheel binding runs exactly once.
+        elif event.widget is not self.table:
+            if sequence == "<TouchpadScroll>" and self.catalog_scroller is not None:
+                canvas = self.catalog_scroller.canvas
+                while target is not None and target is not canvas:
+                    target = target.master
+                if target is canvas and event.widget is not canvas:
+                    return self._scroll_touchpad(event, canvas)
+            return None
+
+        # Forward a misdirected event without moving keyboard focus.
+        if target is not None:
+            target.event_generate(sequence, delta=event.delta, state=event.state,
+                                  x=event.x_root - target.winfo_rootx(),
+                                  y=event.y_root - target.winfo_rooty())
+        return "break"
+
+    def _scroll_touchpad(self, event, widget):
+        dx, dy = self.tk.splitlist(self.tk.call("tk::PreciseScrollDeltas", event.delta))
+        if dx and widget is self.table:
+            self.table.xview_scroll(-int(dx), "units")
+        # Convert fine movement to rows or canvas increments independently.
+        dy = int(dy)
+        if dy:
+            pixels = self._scroll_pixels.get(widget, 0)
+            pixels = dy if pixels * dy < 0 else pixels + dy
+            if widget is self.table:
+                height = int(ttk.Style(self).lookup("App.Treeview", "rowheight"))
+            else:
+                height = int(widget.cget("yscrollincrement"))
+            units = int(pixels / height)
+            if units:
+                widget.yview_scroll(-units, "units")
+            self._scroll_pixels[widget] = pixels - units * height
+        return "break"
 
     def refresh(self):
         self.room_count.configure(text="")
