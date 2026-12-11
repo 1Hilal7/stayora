@@ -5,6 +5,7 @@ from core.exceptions import HotelError
 from core.validators import normalize_phone
 from ui.components import KPICard, Card, StatusBadge
 from ui.theme import COLORS
+from ui.admin.utils import TableControls
 
 
 # Rezervasyonun seçilen tarihteki görsel durumu
@@ -46,10 +47,12 @@ class CustomersPage(ttk.Frame):
         self.selected_id = None
         self.selected_date = date.today().isoformat()
 
+        self.controls = TableControls(self)
         self.build_metrics()
         self.build_filters()
         self.build_details()
 
+        self.controls.bind_controls()
         self.status_label = ttk.Label(
             self, style="Status.TLabel"
         )
@@ -63,12 +66,12 @@ class CustomersPage(ttk.Frame):
     # Tüm müşterilerin istatistikleri
     def build_metrics(self):
         ttk.Label(
-            self,
+            self.controls.content,
             text="Tüm müşteriler",
             style="Subtitle.TLabel"
         ).pack(anchor="w", pady=(0, 4))
 
-        cards = ttk.Frame(self)
+        cards = ttk.Frame(self.controls.content)
         cards.pack(fill="x", pady=(0, 8))
 
         for column in range(3):
@@ -104,7 +107,7 @@ class CustomersPage(ttk.Frame):
     # Tarih, arama ve durum filtreleri
     def build_filters(self):
         filters = ttk.Frame(
-            self, style="Card.TFrame", padding=8
+            self.controls.content, style="Card.TFrame", padding=8
         )
         filters.pack(fill="x", pady=(0, 8))
 
@@ -226,7 +229,7 @@ class CustomersPage(ttk.Frame):
     # Müşteri detay kartı
     def build_details(self):
         self.detail_card = Card(
-            self, "Müşteri Detayı"
+            self.controls.content, "Müşteri Detayı"
         )
         self.detail_card.configure(padding=8)
         self.detail_card.pack(fill="x", pady=(0, 8))
@@ -529,6 +532,8 @@ class CustomersPage(ttk.Frame):
         self.detail_badge.pack(
             anchor="w", pady=4
         )
+
+        self.controls.reveal(self.detail_card)
 
     # Seçimi kaldır
     def clear_selection(self):

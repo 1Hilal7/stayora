@@ -1,4 +1,4 @@
-from tkinter import messagebox, ttk
+from tkinter import StringVar, messagebox, ttk
 
 from core.exceptions import HotelError
 
@@ -11,6 +11,7 @@ class ReservationLookupPage(ttk.Frame):
         self.service = service
         self.on_availability_changed = on_availability_changed
         self.active_reservation_id = None
+        self.displayed_id = None
         self.columnconfigure(0, weight=1)
 
         lookup_form = ttk.Frame(self, style="Card.TFrame", padding=12)
@@ -23,7 +24,8 @@ class ReservationLookupPage(ttk.Frame):
             style="CardBody.TLabel",
         ).grid(row=0, column=0, sticky="w")
 
-        self.reservation_number_entry = ttk.Entry(lookup_form, width=28)
+        self.number = StringVar(master=self)
+        self.reservation_number_entry = ttk.Entry(lookup_form, width=28, textvariable=self.number)
         self.reservation_number_entry.grid(
             row=1, column=0, sticky="ew", pady=(8, 0)
         )
@@ -44,31 +46,43 @@ class ReservationLookupPage(ttk.Frame):
         self.details.grid(row=2, column=0, sticky="ew", pady=(8, 0))
         self.details.grid_remove()
 
+        actions = ttk.Frame(self)
+        actions.grid(row=3, column=0, sticky="w", pady=(8, 0))
         self.cancel_button = ttk.Button(
-            self,
+            actions,
             text="Rezervasyonu İptal Et",
             command=self.cancel_reservation,
             style="Danger.TButton",
         )
         self.copy_button = ttk.Button(
-            self,
+            actions,
             text="Numarayı Kopyala",
+            command=self.copy_reservation_number,
             style="Secondary.TButton",
         )
 
-    def copy_reservation_number(self, reservation_id):
+        self.number.trace_add("write", self.clear_result)
+        self.status.configure(text="ST- ile başlayan rezervasyon numaranızı girin.")
+
+    def copy_reservation_number(self):
+        reservation_id = self.displayed_id
+        if not reservation_id or reservation_id != self.number.get().strip():
+            return
         self.clipboard_clear()
         self.clipboard_append(reservation_id)
         self.status.configure(text="Rezervasyon numarası kopyalandı.")
 
-    def lookup_reservation(self):
+    def clear_result(self, *_):
         self.status.configure(text="")
         self.details.grid_remove()
         self.details.configure(text="")
         self.active_reservation_id = None
+        self.displayed_id = None
         self.cancel_button.grid_remove()
         self.copy_button.grid_remove()
 
+    def lookup_reservation(self):
+        self.clear_result()
         reservation_id = self.reservation_number_entry.get().strip()
         if not reservation_id:
             self.status.configure(text="Rezervasyon numarasını girin.")
@@ -115,25 +129,23 @@ class ReservationLookupPage(ttk.Frame):
                 f"Telefon: {reservation['phone']}\n"
                 f"Oda: {reservation['room_number']} "
                 f"({room_types[reservation['room_type']]})\n"
-                f"Giriş: {reservation['check_in']}\n"
+                f"Giriş: {reservation['check_in']}     "
                 f"Çıkış: {reservation['check_out']}\n"
-                f"Kişi sayısı: {reservation['guest_count']}\n"
+                f"Kişi sayısı: {reservation['guest_count']}     "
                 f"Gece sayısı: {reservation['nights']}\n"
-                f"Gecelik fiyat: {nightly_price} TL\n"
+                f"Gecelik fiyat: {nightly_price} TL     "
                 f"Toplam: {total_price} TL\n"
                 f"Durum: {statuses[reservation['status']]}"
             ),
         )
         self.details.grid()
 
-        self.copy_button.configure(
-            command=lambda: self.copy_reservation_number(reservation_id)
-        )
-        self.copy_button.grid(row=4, column=0, sticky="w", pady=(8, 0))
+        self.displayed_id = reservation_id
+        self.copy_button.grid(row=0, column=1, sticky="w")
 
         if reservation["status"] == "active":
             self.active_reservation_id = reservation_id
-            self.cancel_button.grid(row=3, column=0, sticky="w", pady=(16, 0))
+            self.cancel_button.grid(row=0, column=0, sticky="w", padx=(0, 8))
         else:
             self.active_reservation_id = None
             self.cancel_button.grid_remove()
@@ -151,6 +163,8 @@ class ReservationLookupPage(ttk.Frame):
         ):
             return
 
+        if self.active_reservation_id != reservation_id:
+            return
         try:
             reservation = self.service.cancel_reservation(
                 reservation_id=reservation_id

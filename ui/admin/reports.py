@@ -6,6 +6,7 @@ from ui.components import (
     Card, KPICard, DonutChart, BarChart,
     ScrollableFrame
 )
+from ui.charts import OccupancyDonut
 from ui.theme import COLORS
 from ui.admin.utils import format_money
 
@@ -117,7 +118,7 @@ class DailyStatusPage(ttk.Frame):
         card.configure(padding=8)
         card.pack(fill="x", pady=(0, 8))
 
-        self.donut_chart = DonutChart(
+        self.donut_chart = OccupancyDonut(
             card.content,
             width=320,
             height=130

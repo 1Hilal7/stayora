@@ -132,3 +132,50 @@ class BarChart(_Chart):
             label = str(index + 1)
             if step >= self._legend_font.measure(label) + 4:
                 self.create_text(x, baseline + 4, text=label, anchor="n", fill=COLORS["text"])
+
+
+class OccupancyDonut(DonutChart):
+    """Occupied and available room counts, in that order."""
+
+    def _plot(self, width, height):
+        super()._plot(width, height)
+        total = sum(value for _, value, _ in self._data)
+        if total:
+            percent = f"%{100 * self._data[0][1] / total:.1f}".replace(".", ",")
+            diameter = (min(width, height) - 16) * .62
+            if diameter >= self._legend_font.measure(percent):
+                self.create_text(width / 2, height / 2, text=percent,
+                                 font=self._legend_font, fill=COLORS["navy"])
+
+
+class WeeklyOccupancyChart(BarChart):
+    """Seven daily rates on a fixed 0–100 percent scale."""
+
+    def _draw(self, width, height):
+        if not self._data:
+            super()._draw(width, height)
+            return
+        self.delete("all")
+        line = self._legend_font.metrics("linespace")
+        left = self._legend_font.measure("%100") + 8
+        step = (width - left) / len(self._data)
+        baseline = height - line - 8
+        scale = (baseline - line * 2) / 100
+        if scale <= 0 or step <= 0:
+            return
+        for rate in (0, 50, 100):
+            y = baseline - scale * rate
+            self.create_line(left, y, width, y, fill=COLORS["border"])
+            self.create_text(left - 4, y, text=f"%{rate}", anchor="e",
+                             font=self._legend_font, fill=COLORS["muted"])
+        for index, (day, value, color) in enumerate(self._data):
+            x = left + (index + .5) * step
+            top = baseline - scale * value
+            half = min(24, step * .32)
+            if value:
+                self.create_rectangle(x - half, top, x + half, baseline, fill=color, outline="")
+            label = f"{value:.1f}".removesuffix(".0").replace(".", ",")
+            self.create_text(x, top - 3, text=label, anchor="s",
+                             font=self._legend_font, fill=COLORS["navy"])
+            self.create_text(x, baseline + 4, text=day, anchor="n",
+                             font=self._legend_font, fill=COLORS["text"])

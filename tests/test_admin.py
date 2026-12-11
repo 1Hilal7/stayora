@@ -5,6 +5,10 @@ from decimal import Decimal
 from tkinter import ttk
 from unittest.mock import Mock, patch
 
+from core.hotel_service import HotelService
+from core.repository import JsonRepository
+from ui.components import ScrollableFrame
+from ui.theme import apply_theme
 from ui.admin.login import AdminLoginPage
 from ui.admin.panel import AdminPanel
 from ui.admin.rooms import RoomsPage
@@ -28,6 +32,95 @@ class AdminBootstrapTests(unittest.TestCase):
             format_money(Decimal("12500.50")),
             "12.500,50 TL"
         )
+
+
+class AdminTouchpadTests(unittest.TestCase):
+    def setUp(self):
+        from pathlib import Path
+        from shutil import copyfile
+        from tempfile import TemporaryDirectory
+
+        try:
+            self.root = tk.Tk()
+        except tk.TclError as error:
+            self.skipTest(str(error))
+        self.addCleanup(self.root.destroy)
+        if self.root.tk.call("tk", "windowingsystem") != "aqua" or tk.TkVersion < 9:
+            self.skipTest("Aqua Tk 9 gerekli")
+        apply_theme(self.root)
+        self.root.geometry("960x640")
+        path = Path(self.enterContext(TemporaryDirectory())) / "hotel.json"
+        copyfile(Path(__file__).resolve().parents[1] / "data/hotel.json", path)
+        service = HotelService(JsonRepository(path))
+        service.login("admin", "Stayora123!")
+        self.panel = AdminPanel(self.root, Mock(), service)
+        self.panel.pack(fill="both", expand=True)
+        self.root.update()
+
+    def send_scroll(self, target, dy, source=None):
+        source = source or target
+        x, y = target.winfo_rootx() + 6, target.winfo_rooty() + 6
+        self.assertIs(self.root.winfo_containing(x, y), target)
+        source.event_generate("<TouchpadScroll>", delta=dy & 0xffff, serial=5,
+                              x=x - source.winfo_rootx(), y=y - source.winfo_rooty())
+        self.root.update()
+
+    def test_dashboard_follows_pointer_and_scrolls_once(self):
+        page = self.panel.page
+        page.date_entry.focus_force()
+        self.root.update()
+        canvas = page.scroller.canvas
+        page.refresh()
+        self.root.update()
+        tile = page.room_map.winfo_children()[0].winfo_children()[0]
+        for target in (page.values["total_rooms"], page.weekly_chart, page.donut_chart, tile):
+            with self.subTest(widget=target):
+                y = target.winfo_rooty() - page.body.winfo_rooty()
+                canvas.yview_moveto(max(0, y - 60) / page.body.winfo_height())
+                self.root.update()
+                before = canvas.canvasy(0)
+                self.send_scroll(target, -12, page.date_entry)
+                self.assertEqual(canvas.canvasy(0), before)
+                self.send_scroll(target, -12)
+                self.assertEqual(canvas.canvasy(0), before + 24)
+                self.assertIs(self.root.focus_get(), page.date_entry)
+
+    def test_nested_area_scrolls_without_moving_dashboard(self):
+        page = self.panel.page
+        outer = page.scroller.canvas
+        inner = ScrollableFrame(page.body)
+        inner.grid(row=10, column=0, sticky="ew")
+        inner.canvas.configure(height=100)
+        for i in range(30):
+            ttk.Label(inner.content, text=str(i)).pack(fill="x")
+        self.root.update()
+        outer.yview_moveto(1)
+        self.root.update()
+        before = outer.yview()
+        self.send_scroll(inner.content.winfo_children()[1], -24)
+        self.assertGreater(inner.canvas.yview()[0], 0)
+        self.assertEqual(outer.yview(), before)
+
+    def test_routes_scroll_tables_and_release_panel_binding(self):
+        binding = self.root.bind("<TouchpadScroll>")
+        for name in self.panel.pages:
+            self.panel.show_page(name)
+            self.root.update()
+            self.assertEqual(self.root.bind("<TouchpadScroll>"), binding)
+            page = self.panel.page
+            if hasattr(page, "table"):
+                table = page.table
+                self.send_scroll(table, -32)
+                self.assertAlmostEqual(table.yview()[0], 1 / len(table.get_children()))
+            if hasattr(page, "controls"):
+                self.send_scroll(page.total_card.title_label, -24)
+                self.assertGreater(page.controls.canvas.yview()[0], 0)
+            if name == "Gelir ve İstatistikler":
+                self.send_scroll(page.cards["total_reservations"].title_label, -24)
+                self.assertGreater(page.scroller.canvas.yview()[0], 0)
+        self.panel.destroy()
+        self.root.update()
+        self.assertFalse(self.root.bind("<TouchpadScroll>"))
 
 
 class AdminTests(unittest.TestCase):
@@ -495,6 +588,16 @@ class PremiumDashboardTests(unittest.TestCase):
         ]
 
         self.assertIn("007", numbers)
+
+    def test_dashboard_distinguishes_people_from_stays(self):
+        self.service.get_daily_status.return_value["guests"] = [
+            dict(self.reservation_record(), guest_count=3),
+            dict(self.reservation_record(), guest_count=2),
+        ]
+        page = DashboardPage(self.root, self.service)
+        text = page.movement_label.cget("text")
+        self.assertIn("Konaklayan kişi: 5", text)
+        self.assertIn("Konaklayan rezervasyon: 2", text)
 
     def test_premium_daily_movements(self):
         records = [

@@ -111,6 +111,35 @@ class RoomTableScrollTests(unittest.TestCase):
         self.assertEqual(self.table.yview()[0], 0)
 
 
+    def test_editing_lookup_clears_details_cancel_and_copy_targets(self):
+        service = Mock()
+        service.get_reservation.return_value = dict(
+            reservation_id="ST-AB12CD34", first_name="Demo", last_name="Test",
+            phone="05550000001", room_number="101", room_type="double",
+            check_in="2026-12-10", check_out="2026-12-12", guest_count=2,
+            nights=2, nightly_price=1500, total_price=3000, status="active",
+        )
+        self.page.pack_forget()
+        page = ReservationLookupPage(self.root, service, Mock())
+        page.pack(fill="both", expand=True)
+        page.reservation_number_entry.insert(0, "ST-AB12CD34")
+        page.lookup_reservation()
+        self.assertEqual(page.active_reservation_id, "ST-AB12CD34")
+        page.reservation_number_entry.delete(0, "end")
+        self.assertIsNone(page.active_reservation_id)
+        for widget in (page.cancel_button, page.copy_button, page.details):
+            self.assertFalse(widget.winfo_manager())
+        self.assertEqual(page.details["text"], "")
+        page.reservation_number_entry.insert(0, "ST-AB12CD34")
+        with patch.object(page, "clipboard_clear") as clear:
+            page.copy_button.invoke()
+            clear.assert_not_called()
+        with patch("ui.customer.reservations.messagebox.askyesno") as ask:
+            page.cancel_button.invoke()
+            ask.assert_not_called()
+        service.cancel_reservation.assert_not_called()
+
+
 class RoomSearchTests(unittest.TestCase):
     def test_search_passes_dates_and_guest_count_to_service(self):
         service = create_autospec(HotelService, instance=True, spec_set=True)
@@ -441,6 +470,7 @@ class ReservationLookupTests(unittest.TestCase):
                     cancel_button=Mock(),
                     copy_button=Mock(),
                 )
+                page.clear_result = partial(ReservationLookupPage.clear_result, page)
                 page.show_reservation = partial(
                     ReservationLookupPage.show_reservation, page
                 )

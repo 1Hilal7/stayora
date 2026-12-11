@@ -33,9 +33,9 @@ class BookingPage(ttk.Frame):
         )
         for title, fields in groups:
             card = ttk.LabelFrame(
-                form, text=title, style="Card.TLabelframe", padding=10
+                form, text=title, style="Card.TLabelframe", padding=8
             )
-            card.pack(fill="x", pady=(0, 8))
+            card.pack(fill="x", pady=(0, 4))
             card.columnconfigure((0, 1), weight=1, uniform="field")
             for index, (name, label) in enumerate(fields):
                 row, column = divmod(index, 2)
@@ -51,7 +51,7 @@ class BookingPage(ttk.Frame):
                     column=column,
                     sticky="ew",
                     padx=gap,
-                    pady=(3, 6),
+                    pady=(2, 3),
                 )
                 self.entries[name] = entry
 
@@ -70,15 +70,15 @@ class BookingPage(ttk.Frame):
             summary,
             text="Güncel teklifi görmek için Fiyatı Gör düğmesini kullanın.",
             style="CardMuted.TLabel",
-            wraplength=230,
+            wraplength=340,
             justify="left",
         )
         self.quote_details.pack(anchor="w")
         self.quote_breakdown = ttk.Label(
-            summary, style="Quote.CardBody.TLabel", wraplength=230, justify="left"
+            summary, style="Quote.CardBody.TLabel", wraplength=340, justify="left"
         )
         self.quote_breakdown.pack(anchor="w")
-        self.quote_total = ttk.Label(summary, style="Metric.TLabel", wraplength=230)
+        self.quote_total = ttk.Label(summary, style="Metric.TLabel", wraplength=340)
         self.quote_total.pack(anchor="w", pady=(4, 0))
 
         self.result = ttk.Frame(summary, style="Card.TFrame", padding=8)
@@ -235,7 +235,7 @@ class BookingPage(ttk.Frame):
     def show_reservation_result(self, reservation_id, summary):
         self.reservation_number.set(reservation_id)
         self.show_summary(summary)
-        self.result.pack(anchor="w", pady=(12, 0))
+        self.result.pack(anchor="w", pady=(8, 0))
 
     def copy_reservation_number(self):
         self.clipboard_clear()

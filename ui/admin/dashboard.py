@@ -4,8 +4,9 @@ from tkinter import ttk, messagebox
 from core.exceptions import HotelError
 from ui.components import (
     Card, KPICard, ScrollableFrame,
-    StatusBadge, DonutChart, BarChart
+    StatusBadge
 )
+from ui.charts import OccupancyDonut, WeeklyOccupancyChart
 from ui.theme import COLORS
 from ui.admin.utils import format_money
 
@@ -62,25 +63,15 @@ class DashboardPage(ttk.Frame):
             self, style="Card.TFrame", padding=8
         )
         filters.pack(fill="x", pady=(0, 8))
-        filters.columnconfigure(0, weight=1)
-
         ttk.Label(
-            filters,
-            text="Oteliniz, tek bakışta.",
-            style="Section.TLabel"
-        ).grid(row=0, column=0, sticky="w")
-
-        ttk.Label(
-            filters,
-            text="Tarih (YYYY-MM-DD)",
-            style="CardBody.TLabel"
-        ).grid(row=1, column=0, sticky="w")
+            filters, text="Tarih (YYYY-MM-DD)", style="CardBody.TLabel"
+        ).grid(row=0, column=0, sticky="w", padx=4)
 
         self.date_entry = ttk.Entry(
             filters, width=14
         )
         self.date_entry.grid(
-            row=1, column=1, padx=8
+            row=0, column=1, padx=8
         )
         self.date_entry.insert(
             0, date.today().isoformat()
@@ -93,7 +84,7 @@ class DashboardPage(ttk.Frame):
             style="Primary.TButton"
         )
         refresh_button.grid(
-            row=1, column=2
+            row=0, column=2
         )
 
         self.date_entry.bind(
@@ -120,6 +111,8 @@ class DashboardPage(ttk.Frame):
             self.METRICS.items()
         ):
             card = KPICard(cards, title, "—")
+            if key == "total_revenue":
+                card.value_label.configure(style="Section.TLabel")
 
             card.grid(
                 row=index // 3,
@@ -150,7 +143,7 @@ class DashboardPage(ttk.Frame):
             sticky="nsew", padx=4
         )
 
-        self.weekly_chart = BarChart(
+        self.weekly_chart = WeeklyOccupancyChart(
             weekly_card.content,
             width=360, height=220
         )
@@ -173,7 +166,7 @@ class DashboardPage(ttk.Frame):
         )
         self.occupancy_label.pack(anchor="w")
 
-        self.donut_chart = DonutChart(
+        self.donut_chart = OccupancyDonut(
             daily_card.content,
             width=240, height=180
         )
@@ -244,6 +237,9 @@ class DashboardPage(ttk.Frame):
             movement_card.content,
             style="CardBody.TLabel",
             justify="left"
+        )
+        movement_card.content.bind(
+            "<Configure>", lambda event: self.movement_label.configure(wraplength=max(1, event.width))
         )
         self.movement_label.pack(
             anchor="w", pady=8
@@ -473,11 +469,13 @@ class DashboardPage(ttk.Frame):
             self.render_rooms(daily)
             self.render_upcoming(upcoming)
 
+            people = sum(guest["guest_count"] for guest in daily["guests"])
             self.movement_label.config(
                 text=(
                     f"Giriş: {len(arrivals)}\n"
                     f"Çıkış: {len(departures)}\n"
-                    f"Konaklıyor: {len(daily['guests'])}"
+                    f"Konaklayan kişi: {people}\n"
+                    f"Konaklayan rezervasyon: {len(daily['guests'])}"
                 )
             )
 

@@ -2,6 +2,7 @@ import json
 import math
 import os
 import sys
+from contextlib import contextmanager
 from dataclasses import fields
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -9,6 +10,9 @@ from tempfile import NamedTemporaryFile
 
 from core.exceptions import HotelError
 from core.models import Reservation, Room
+
+
+_UNCONDITIONAL = object()
 
 
 class JsonRepository:
@@ -36,27 +40,55 @@ class JsonRepository:
         except FileNotFoundError:
             if self._seed_path is not None:
                 rooms, reservations = JsonRepository(self._seed_path)._read()
-                self.save(rooms, reservations)
-                return rooms, reservations
-
-            rooms = [Room("101", "double", 2, 1500.0)]
-            reservations = []
-            self.save(rooms, reservations)
+            else:
+                rooms = [Room("101", "double", 2, 1500.0)]
+                reservations = []
+            self.save(rooms, reservations, expected=None)
             return rooms, reservations
 
-    def save(self, rooms: list[Room], reservations: list[Reservation]) -> None:
-        try:
-            self._read()
-        except FileNotFoundError:
-            pass
+    @contextmanager
+    def _write_lock(self):
+        # Lock a stable object: os.replace changes the JSON file's identity.
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        if os.name == "nt":
+            import msvcrt
 
+            flags = os.O_RDWR | os.O_CREAT | os.O_TEMPORARY
+            fd = os.open(str(self.path) + ".lock", flags)
+        else:
+            import fcntl
+
+            fd = os.open(self.path.parent, os.O_RDONLY)
+        try:
+            try:
+                if os.name == "nt":
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                else:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError as error:
+                raise HotelError("Veri dosyası kullanımda. Lütfen tekrar deneyin.") from error
+            yield
+        finally:
+            os.close(fd)
+
+    def save(self, rooms: list[Room], reservations: list[Reservation], *,
+             expected=_UNCONDITIONAL) -> None:
         try:
             data = {
                 "rooms": [room.to_dict() for room in rooms],
                 "reservations": [reservation.to_dict() for reservation in reservations],
             }
             self._decode(data)
-            self._write(data)
+            with self._write_lock():
+                try:
+                    current = self._read()
+                except FileNotFoundError:
+                    current = None
+                if expected is not _UNCONDITIONAL and current != expected:
+                    raise HotelError("Veriler başka bir oturumda değişti. Sayfayı yenileyip tekrar deneyin.")
+                self._write(data)
+        except HotelError:
+            raise
         except (AttributeError, OSError, TypeError, ValueError, RecursionError) as error:
             raise HotelError(f"Otel verileri kaydedilemedi: {error}") from error
 

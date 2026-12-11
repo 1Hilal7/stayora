@@ -162,20 +162,24 @@ class RoomsPage(ttk.Frame):
         controls = ttk.Frame(self, style="Card.TFrame")
         controls.grid(row=4, column=0, sticky="w", pady=(8, 0))
 
-        ttk.Button(
-            controls, text="Kart", command=lambda: self.show_catalog_view("cards")
-        ).pack(side="left", padx=(0, 8))
-        ttk.Button(
-            controls, text="Tablo", command=lambda: self.show_catalog_view("table")
-        ).pack(side="left")
+        self.view_buttons = {}
+        for view, title in (("cards", "Kart"), ("table", "Tablo")):
+            button = ttk.Button(
+                controls, text=title, command=lambda v=view: self.show_catalog_view(v)
+            )
+            button.pack(side="left", padx=(0, 8))
+            self.view_buttons[view] = button
 
         self.catalog_scroller = ScrollableFrame(self)
+        self.show_catalog_view("table")
         self.catalog_columns = 0
         self.catalog_scroller.content.bind(
             "<Configure>", self.layout_catalog_cards, add="+"
         )
 
     def show_catalog_view(self, view):
+        for name, button in self.view_buttons.items():
+            button.configure(style="Primary.TButton" if view == name else "Secondary.TButton")
         if view == "cards":
             self.table.grid_remove()
             self.vertical_scroll.grid_remove()
@@ -275,7 +279,7 @@ class RoomSearchPage(ttk.Frame):
         self.rowconfigure(3, weight=1)
 
         criteria = ttk.LabelFrame(
-            self, text="Arama kriterleri", style="Card.TLabelframe", padding=12
+            self, text="Arama kriterleri", style="Card.TLabelframe", padding=8
         )
         criteria.grid(row=0, column=0, sticky="ew")
         criteria.columnconfigure((0, 1, 2), weight=1, uniform="search_fields")
@@ -303,11 +307,11 @@ class RoomSearchPage(ttk.Frame):
             ttk.Label(criteria, text=label, style="CardBody.TLabel").grid(
                 row=0, column=column, sticky="w", padx=(0, 12)
             )
-            entry.grid(row=1, column=column, sticky="ew", padx=(0, 12), pady=(6, 0))
+            entry.grid(row=1, column=column, sticky="ew", padx=(0, 12), pady=(3, 0))
 
         ttk.Button(
             criteria, text="Oda Ara", command=self.search, style="Primary.TButton"
-        ).grid(row=1, column=3, sticky="ew", pady=(6, 0))
+        ).grid(row=1, column=3, sticky="ew", pady=(3, 0))
 
         ttk.Label(criteria, text="Oda türü", style="CardBody.TLabel").grid(
             row=2, column=0, sticky="w", pady=(8, 0)
@@ -318,7 +322,7 @@ class RoomSearchPage(ttk.Frame):
             values=tuple(ROOM_TYPE_FILTERS),
             state="readonly",
             width=14,
-        ).grid(row=3, column=0, sticky="ew", padx=(0, 12), pady=(6, 0))
+        ).grid(row=3, column=0, sticky="ew", padx=(0, 12), pady=(3, 0))
 
         for column, label, variable in (
             (1, "En düşük gecelik fiyat (TL)", self.min_price_var),
@@ -328,13 +332,17 @@ class RoomSearchPage(ttk.Frame):
                 row=2, column=column, sticky="w", padx=(0, 12), pady=(8, 0)
             )
             ttk.Entry(criteria, textvariable=variable, width=12).grid(
-                row=3, column=column, sticky="ew", padx=(0, 12), pady=(6, 0)
+                row=3, column=column, sticky="ew", padx=(0, 12), pady=(3, 0)
             )
 
         self.search_status = ttk.Label(self, style="Status.TLabel")
         self.search_status.grid(row=2, column=0, sticky="w", pady=(8, 0))
         self.results = RoomsPage(self, service)
         self.results.enable_catalog_cards()
+        # Share the footer with the view selector so results retain their height.
+        self.results.room_count.grid_remove()
+        self.results.status.grid_remove()
+        self.search_status.configure(text="Tarihleri ve kişi sayısını girip Oda Ara düğmesine basın.")
         self.reserve_button = ttk.Button(
             self,
             text="Seçilen Odayla Devam Et",
@@ -443,15 +451,18 @@ class RoomSearchPage(ttk.Frame):
         self.results.status.configure(text="")
         self.results.show_rooms(rooms, empty_message=empty_message)
         self.results.render_catalog_cards(rooms, on_select=self.select_room_from_card)
-        self.results.grid(row=3, column=0, sticky="nsew", pady=(8, 0))
         if rooms:
+            self.results.grid(row=3, column=0, sticky="nsew", pady=(8, 0))
             self.result_rooms = rooms
             self.result_stay = (
                 check_in.isoformat(),
                 check_out.isoformat(),
                 guest_count,
             )
-            self.reserve_button.grid(row=4, column=0, sticky="w", pady=(8, 0))
+            self.reserve_button.grid(in_=self.results, row=4, column=0, sticky="e", pady=(8, 0))
+            self.search_status.configure(text=f"{len(rooms)} uygun oda bulundu.")
+        else:
+            self.search_status.configure(text=empty_message)
 
     def invalidate_results(self):
         had_results = bool(self.results.winfo_manager())
@@ -468,6 +479,9 @@ class RoomSearchPage(ttk.Frame):
             self.search_status.configure(
                 text="Uygun odaları görmek için yeniden arayın."
             )
+        else:
+            self.search_status.configure(text="Güncel sonuçları görmek için Oda Ara düğmesine basın.")
+
     def select_room_from_card(self, room_number):
         table = self.results.table
         for row_id in table.get_children():

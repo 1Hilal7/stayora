@@ -3,7 +3,7 @@ from tkinter import ttk, messagebox
 from core.exceptions import HotelError
 from ui.components import KPICard, Card, StatusBadge
 from ui.theme import COLORS
-from ui.admin.utils import format_money
+from ui.admin.utils import TableControls, format_money
 
 
 class ReservationsPage(ttk.Frame):
@@ -29,12 +29,14 @@ class ReservationsPage(ttk.Frame):
         self.records = {}
         self.entries = {}
 
+        self.controls = TableControls(self)
         self.build_metrics()
         self.build_search()
         self.build_details()
         self.build_form()
         self.build_buttons()
 
+        self.controls.bind_controls()
         self.status_label = ttk.Label(
             self, style="Status.TLabel"
         )
@@ -47,7 +49,7 @@ class ReservationsPage(ttk.Frame):
 
     # Rezervasyon özet kartları
     def build_metrics(self):
-        cards = ttk.Frame(self)
+        cards = ttk.Frame(self.controls.content)
         cards.pack(fill="x", pady=(0, 8))
 
         for column in range(3):
@@ -81,7 +83,7 @@ class ReservationsPage(ttk.Frame):
     # Arama ve durum filtresi
     def build_search(self):
         search = ttk.Frame(
-            self, style="Card.TFrame", padding=8
+            self.controls.content, style="Card.TFrame", padding=8
         )
         search.pack(fill="x", pady=(0, 8))
 
@@ -141,7 +143,7 @@ class ReservationsPage(ttk.Frame):
     # Seçilen rezervasyonun detay kartı
     def build_details(self):
         self.detail_card = Card(
-            self,
+            self.controls.content,
             "Rezervasyon Detayı"
         )
         self.detail_card.configure(padding=8)
@@ -155,11 +157,6 @@ class ReservationsPage(ttk.Frame):
             wraplength=620
         )
         self.detail_label.pack(anchor="w")
-
-        self.detail_label.bind(
-            "<Configure>",
-            lambda event: None
-        )
 
         self.detail_card.content.bind(
             "<Configure>", self.wrap_details
@@ -180,7 +177,7 @@ class ReservationsPage(ttk.Frame):
     # Güncelleme formu
     def build_form(self):
         form = ttk.LabelFrame(
-            self,
+            self.controls.content,
             text="Rezervasyon Bilgileri",
             style="Card.TLabelframe",
             padding=8
@@ -245,7 +242,7 @@ class ReservationsPage(ttk.Frame):
 
     # Rezervasyon işlemleri
     def build_buttons(self):
-        buttons = ttk.Frame(self)
+        buttons = ttk.Frame(self.controls.content)
         buttons.pack(fill="x", pady=(0, 8))
 
         self.update_button = self.make_button(
@@ -528,6 +525,8 @@ class ReservationsPage(ttk.Frame):
         )
 
         self.set_button_states()
+
+        self.controls.reveal(self.detail_card)
 
     # Rezervasyonu güncelle
     def update_reservation(self):
