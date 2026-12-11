@@ -1,27 +1,42 @@
 import tkinter as tk
+from math import cos, pi, sin
 
 from ui.theme import COLORS
 
 
 def draw_logo(canvas, x, y, size):
-    """Draw a centered hotel arch and return the new Canvas item IDs."""
+    """Draw the Stayora hotel emblem and return the new Canvas item IDs."""
     def points(*coordinates):
-        return tuple(origin + value * size / 100
-                     for index, value in enumerate(coordinates)
-                     for origin in ((x, y)[index % 2],))
+        return tuple((x, y)[index % 2] + value * size / 100
+                     for index, value in enumerate(coordinates))
 
-    ink = COLORS["accent"]
-    weight = max(1, size / 44)
-    return (
-        canvas.create_line(*points(11, 82, 89, 82, 89, 40, 50, 12, 11, 40, 11, 82),
-                           fill=ink, width=weight),
-        canvas.create_arc(*points(34, 38, 66, 69), start=0, extent=180, style="arc",
-                          outline=ink, width=weight),
-        canvas.create_line(*points(34, 54, 34, 82, 66, 82, 66, 54),
-                           fill=ink, width=weight),
-        canvas.create_line(*points(50, 29, 50, 34), fill=ink, width=weight),
-        canvas.create_line(*points(8, 91, 92, 91), fill=ink, width=weight),
+    gold = COLORS["accent"]
+    weight = max(1, size / 66)
+    lines = (
+        (13, 69, 13, 35, 32, 35, 32, 25, 50, 14, 68, 25, 68, 35, 87, 35, 87, 69),
+        (32, 69, 32, 30, 68, 30, 68, 69),
+        (8, 70, 92, 70),
+        (16, 75, 84, 75),
+        (42, 69, 42, 52, 50, 46, 58, 52, 58, 69),
+        (50, 53, 50, 69),
     )
+    items = [canvas.create_line(*points(*path), fill=gold, width=weight,
+                                joinstyle="round") for path in lines]
+    for left in (19, 38, 54, 73):
+        top = 37 if left in (38, 54) else 45
+        items.append(canvas.create_rectangle(*points(left, top, left + 8, top + 7),
+                                             outline=gold, width=weight))
+
+    # Five decorative stars, drawn as polygons for consistent rendering at any DPI.
+    for center in (22, 36, 50, 64, 78):
+        vertices = []
+        for tip in range(10):
+            angle = tip * pi / 5 - pi / 2
+            radius = 5 if tip % 2 == 0 else 2.2
+            vertices.extend((center + radius * cos(angle), 88 + radius * sin(angle)))
+        items.append(canvas.create_polygon(*points(*vertices), fill=gold,
+                                           tags=("stayora-star",)))
+    return tuple(items)
 
 
 def draw_icon(canvas, name, x, y, size=24, *, color=None):

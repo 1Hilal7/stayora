@@ -1,6 +1,6 @@
-from tkinter import ttk
+from tkinter import Canvas, ttk
 
-from ui.components import PageHeading, Sidebar
+from ui.components import PageHeading, ScrollableFrame, Sidebar
 from ui.admin.dashboard import DashboardPage
 from ui.admin.rooms import RoomsPage
 from ui.admin.reservations import ReservationsPage
@@ -48,6 +48,14 @@ class AdminPanel(ttk.Frame):
         self.heading.pack(fill="x", pady=(0, 12))
         self.page = None
 
+        self._precise = self.tk.call("tk", "windowingsystem") == "aqua" and self.tk.call(
+            "info", "commands", "::tk::PreciseScrollDeltas"
+        )
+        if self._precise:
+            top = self.winfo_toplevel()
+            binding = top.bind("<TouchpadScroll>", self._touchpad, add="+")
+            self.bind("<Destroy>", lambda e: top.unbind("<TouchpadScroll>", binding), add="+")
+
         self.show_page("Genel Bakış")
 
     # SAYFALAR ARASINDA GEÇİŞ
@@ -65,3 +73,41 @@ class AdminPanel(ttk.Frame):
             self.page.destroy()
         self.page = page_class(self.content, self.service)
         self.page.pack(fill="both", expand=True)
+        if self._precise:
+            self._pixels = {}
+            # Intercept native scroll bindings before the Canvas/Treeview class.
+            pending = [self.page]
+            while pending:
+                widget = pending.pop()
+                if isinstance(widget, (Canvas, ttk.Treeview)):
+                    widget.bind("<TouchpadScroll>", self._touchpad, add="+")
+                pending.extend(widget.winfo_children())
+
+    def _touchpad(self, event):
+        widget = self.winfo_containing(event.x_root, event.y_root)
+        target = None
+        while widget is not None and widget is not self.page:
+            if target is None and isinstance(widget, (ScrollableFrame, ttk.Treeview)):
+                target = widget
+            widget = widget.master
+        if widget is None:
+            return None
+        if target is None:
+            return "break" if isinstance(event.widget, (Canvas, ttk.Treeview)) else None
+
+        dx, dy = map(int, self.tk.splitlist(self.tk.call("tk::PreciseScrollDeltas", event.delta)))
+        if isinstance(target, ScrollableFrame):
+            target = target.canvas
+            step = int(target.cget("yscrollincrement"))
+        else:
+            step = int(ttk.Style(self).lookup(target["style"], "rowheight") or 1)
+            if dx:
+                target.xview_scroll(-dx, "units")
+
+        pixels = self._pixels.get(target, 0)
+        pixels = dy if pixels * dy < 0 else pixels + dy
+        units = int(pixels / step)
+        if units:
+            target.yview_scroll(-units, "units")
+        self._pixels[target] = pixels - units * step
+        return "break"

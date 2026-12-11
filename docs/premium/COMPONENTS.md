@@ -31,7 +31,7 @@ Form stilleri `TEntry` ve `TCombobox`, tablo stilleri `App.Treeview` ve `App.Tre
 
 `pages` sıralı bir iterable veya metin anahtarlı mapping olabilir. Anahtarlar benzersiz sayfa adlarıdır ve düğme metni olarak kullanılır. `navigate(name)` sayfayı açar. `exit_label` çıkış düğmesinin metni, `exit_command()` geri dönüş eylemidir. `.buttons` ad ile ttk düğmesini eşler. `.exit_button` çıkış düğmesidir. `.select(active_page)` rengini günceller. Bilinmeyen bir anahtar veya `None` seçimi temizler. Boş `pages` ile markalama ve çıkış görünür. Gezinme hatalarını panel geri çağrısında işleyin. Düğmeler Tab ile odaklanır, Enter veya Space ile çalışır.
 
-Sidebar stilleri `Sidebar.TFrame`, `Brand.TLabel`, `BrandSubtitle.TLabel`, `Sidebar.TButton` ve `Active.Sidebar.TButton`. Topbar aynı zemin ile `TopbarBrand.TLabel`, `Topbar.TButton` ve `Active.Topbar.TButton` kullanır. Altın renkli aktif düğmenin metni laciverttir.
+Sidebar stilleri `Sidebar.TFrame`, `Brand.TLabel`, `BrandSubtitle.TLabel`, `Sidebar.TButton` ve `Active.Sidebar.TButton`. Her ikisi ortak Stayora amblemini 40 piksel boyutunda gösterir. Topbar aynı zemin ile `TopbarBrand.TLabel`, `Topbar.TButton` ve `Active.Topbar.TButton` kullanır. Altın renkli aktif düğmenin metni laciverttir.
 
 ```python
 from ui.components import Sidebar, Topbar
@@ -155,7 +155,7 @@ bars.pack(fill="both", expand=True, padx=16, pady=8)
 
 `RoomIllustration(parent, room_type, *, width=240, height=112)` dekoratif bir Canvas'tır. `room_type` için `single`, `double`, `family` ve `suite` kullanın. `.set_room_type(room_type)` çizimi değiştirir. Yerleşim büyüdüğünde çizim orantılı ölçeklenir. Bilinmeyen ya da boş oda türü `ValueError` verir ve güncellemedeki önceki çizim korunur. Erişilebilir oda tipi metnini kartta ayrıca gösterin.
 
-`draw_icon(canvas, name, x, y, size=24, *, color=None)` mevcut Canvas'a çizim ekler. Geçerli adlar `room`, `reservation`, `guest`, `admin` ve `report`. Boş ya da bilinmeyen ad `ValueError` verir. `draw_logo(canvas, x, y, size)` Stayora otel kemerini çizer. `x` ve `y` sol üst koordinatlar, `size` piksel cinsinden boyuttur. Her iki fonksiyon da öğe kimliklerinin demetini döndürür. Çağıran, geçerli Canvas, sayısal koordinatlar ve pozitif boyut sağlar. Hatalı Tk çizim seçenekleri Tk hatası olarak çağırana iletilir. İkon varsayılan olarak lacivert, logo altındır. Çizimler ttk stiline ve oda verisine bağımlı değildir.
+`draw_icon(canvas, name, x, y, size=24, *, color=None)` mevcut Canvas'a çizim ekler. Geçerli adlar `room`, `reservation`, `guest`, `admin` ve `report`. Boş ya da bilinmeyen ad `ValueError` verir. `draw_logo(canvas, x, y, size)` simetrik otel cephesini, merkezi girişi ve beş altın yıldızı tek Stayora amblemi olarak çizer. Yıldızlar kurgusal marka dekorasyonudur ve otel sınıflandırması ifade etmez. `x` ve `y` sol üst koordinatlar, `size` piksel cinsinden boyuttur. Her iki fonksiyon da öğe kimliklerinin demetini döndürür. Çağıran, geçerli Canvas, sayısal koordinatlar ve pozitif boyut sağlar. Hatalı Tk çizim seçenekleri Tk hatası olarak çağırana iletilir. İkon varsayılan olarak lacivert, logo altındır. Çizimler ttk stiline ve oda verisine bağımlı değildir.
 
 ```python
 from ui.components import RoomIllustration, draw_icon, draw_logo
@@ -174,7 +174,7 @@ draw_icon(symbols, "reservation", 82, 22, color=COLORS["accent"])
 
 `from ui.home import HomePage`
 
-`HomePage(parent, app, service)` App'in giriş rotasıdır. `parent` mevcut App container'ı, `app` mevcut gezinme nesnesi, `service` App'in paylaşılan servisidir. Giriş düğmeleri `app.show_customer()` ve `app.show_admin_login()` çağrılarını yapar. İlk Tab durağı müşteri, ikincisi yöneticidir. Ekran veri gerektirmediğinden boş otel verisi girişleri etkilemez. Gezinme ve servis hataları için sorumlu ekranın mevcut davranışı geçerlidir. Stiller `Sidebar.TFrame`, `HomeBrand.TLabel`, `BrandSubtitle.TLabel`, `HomeTitle.TLabel`, `Card.TFrame`, `Section.TLabel`, `CardBody.TLabel`, `Primary.TButton` ve `Secondary.TButton`.
+`HomePage(parent, app, service)` App'in giriş rotasıdır. `parent` mevcut App container'ı, `app` mevcut gezinme nesnesi, `service` App'in paylaşılan servisidir. Giriş düğmeleri `app.show_customer()` ve `app.show_admin_login()` çağrılarını yapar. İlk Tab durağı müşteri, ikincisi yöneticidir. İki düğme de Enter ve Space ile çalışır. Sol sütunda beş yıldızlı ortak amblem, büyüklüğe uyarlanan ince çerçeve ve serif kelime markası bulunur. Sağ sütundaki karşılama metni ile iki eş genişlikte kart girişleri sunar. Ekran veri gerektirmediğinden boş otel verisi girişleri etkilemez. Gezinme ve servis hataları için sorumlu ekranın mevcut davranışı geçerlidir. Stiller `Sidebar.TFrame`, `HomeBrand.TLabel`, `HomeSignature.TLabel`, `HomeBrandBody.TLabel`, `HomeEyebrow.TLabel`, `HomeTitle.TLabel`, `Subtitle.TLabel`, `Card.TFrame`, `Section.TLabel`, `CardBody.TLabel`, `Primary.TButton` ve `Secondary.TButton`.
 
 Uygulamanın gerçek başlangıç yolu bu ekranı oluşturur.
 

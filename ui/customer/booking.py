@@ -12,21 +12,30 @@ class BookingPage(ttk.Frame):
         self.on_availability_changed = on_availability_changed
         self.columnconfigure((0, 1), weight=1, uniform="booking")
         self.entries = {}
+        self.form_variables = {}
 
         form = ttk.Frame(self)
         form.grid(row=0, column=0, sticky="new", padx=(0, 12))
         groups = (
-            ("Misafir bilgileri", (
-                ("first_name", "Ad"), ("last_name", "Soyad"), ("phone", "Telefon"),
-            )),
-            ("Konaklama bilgileri", (
-                ("room_number", "Oda numarası"), ("guest_count", "Kişi sayısı"),
-                ("check_in", "Giriş (YYYY-MM-DD)"), ("check_out", "Çıkış (YYYY-MM-DD)"),
-            )),
+            (
+                "Misafir bilgileri",
+                (("first_name", "Ad"), ("last_name", "Soyad"), ("phone", "Telefon")),
+            ),
+            (
+                "Konaklama bilgileri",
+                (
+                    ("room_number", "Oda numarası"),
+                    ("guest_count", "Kişi sayısı"),
+                    ("check_in", "Giriş (YYYY-MM-DD)"),
+                    ("check_out", "Çıkış (YYYY-MM-DD)"),
+                ),
+            ),
         )
         for title, fields in groups:
-            card = ttk.LabelFrame(form, text=title, style="Card.TLabelframe", padding=10)
-            card.pack(fill="x", pady=(0, 8))
+            card = ttk.LabelFrame(
+                form, text=title, style="Card.TLabelframe", padding=8
+            )
+            card.pack(fill="x", pady=(0, 4))
             card.columnconfigure((0, 1), weight=1, uniform="field")
             for index, (name, label) in enumerate(fields):
                 row, column = divmod(index, 2)
@@ -34,9 +43,16 @@ class BookingPage(ttk.Frame):
                 ttk.Label(card, text=label, style="CardBody.TLabel").grid(
                     row=row * 2, column=column, sticky="w", padx=gap
                 )
-                entry = ttk.Entry(card, width=13)
-                entry.grid(row=row * 2 + 1, column=column, sticky="ew",
-                           padx=gap, pady=(3, 6))
+                variable = StringVar(master=self)
+                self.form_variables[name] = variable
+                entry = ttk.Entry(card, width=13, textvariable=variable)
+                entry.grid(
+                    row=row * 2 + 1,
+                    column=column,
+                    sticky="ew",
+                    padx=gap,
+                    pady=(2, 3),
+                )
                 self.entries[name] = entry
 
         ttk.Button(
@@ -51,35 +67,59 @@ class BookingPage(ttk.Frame):
         )
         summary.grid(row=0, column=1, sticky="new")
         self.quote_details = ttk.Label(
-            summary, text="Güncel teklifi görmek için Fiyatı Gör düğmesini kullanın.",
-            style="CardMuted.TLabel", wraplength=230, justify="left",
+            summary,
+            text="Güncel teklifi görmek için Fiyatı Gör düğmesini kullanın.",
+            style="CardMuted.TLabel",
+            wraplength=340,
+            justify="left",
         )
         self.quote_details.pack(anchor="w")
         self.quote_breakdown = ttk.Label(
-            summary, style="Quote.CardBody.TLabel", wraplength=230, justify="left"
+            summary, style="Quote.CardBody.TLabel", wraplength=340, justify="left"
         )
         self.quote_breakdown.pack(anchor="w")
-        self.quote_total = ttk.Label(summary, style="Metric.TLabel", wraplength=230)
+        self.quote_total = ttk.Label(summary, style="Metric.TLabel", wraplength=340)
         self.quote_total.pack(anchor="w", pady=(4, 0))
 
         self.result = ttk.Frame(summary, style="Card.TFrame", padding=8)
         self.reservation_number = StringVar(master=self)
-        ttk.Label(self.result, text="Son rezervasyon numarası", style="Success.CardBody.TLabel").grid(
-            row=0, column=0, columnspan=2, sticky="w"
-        )
+        ttk.Label(
+            self.result,
+            text="Son rezervasyon numarası",
+            style="Success.CardBody.TLabel",
+        ).grid(row=0, column=0, columnspan=2, sticky="w")
         ttk.Entry(
-            self.result, textvariable=self.reservation_number, state="readonly", width=14
+            self.result,
+            textvariable=self.reservation_number,
+            state="readonly",
+            width=14,
         ).grid(row=1, column=0, sticky="w", pady=(6, 0))
         ttk.Button(
-            self.result, text="Kopyala", command=self.copy_reservation_number,
+            self.result,
+            text="Kopyala",
+            command=self.copy_reservation_number,
             style="Secondary.TButton",
         ).grid(row=1, column=1, sticky="w", padx=(8, 0), pady=(6, 0))
+
+        for variable in self.form_variables.values():
+            variable.trace_add("write", self.clear_quote_summary)
+
+    def clear_quote_summary(self, *_):
+        self.quote_details.configure(
+            text="Güncel teklifi görmek için Fiyatı Gör düğmesini kullanın.",
+            style="CardMuted.TLabel",
+        )
+        self.quote_breakdown.configure(text="")
+        self.quote_total.configure(text="")
+        self.status.configure(text="")
 
     def show_summary(self, summary):
         details, _, total = summary.rpartition("\n")
         stay, _, breakdown = details.partition("Gece sayısı:")
         self.quote_details.configure(text=stay.rstrip(), style="CardBody.TLabel")
-        self.quote_breakdown.configure(text=f"Gece sayısı:{breakdown}" if breakdown else "")
+        self.quote_breakdown.configure(
+            text=f"Gece sayısı:{breakdown}" if breakdown else ""
+        )
         self.quote_total.configure(text=total)
 
     def prefill_stay(self, room_number, check_in, check_out, guest_count):
@@ -130,8 +170,15 @@ class BookingPage(ttk.Frame):
         separators = str.maketrans(",.", ".,")
         nightly_price = f"{quote['nightly_price']:,.2f}".translate(separators)
         total_price = f"{quote['total_price']:,.2f}".translate(separators)
+        room_types = {
+            "single": "Tek Kişilik",
+            "double": "Çift Kişilik",
+            "family": "Aile",
+            "suite": "Suit",
+        }
         summary = (
             f"Oda numarası: {quote['room_number']}\n"
+            f"Oda türü: {room_types[quote['room_type']]}\n"
             f"Giriş tarihi: {quote['check_in']}\n"
             f"Çıkış tarihi: {quote['check_out']}\n"
             f"Gece sayısı: {quote['nights']}\n"
@@ -139,6 +186,7 @@ class BookingPage(ttk.Frame):
             f"Toplam: {total_price} TL"
         )
         self.show_summary(summary)
+
         guest_details = {
             "first_name": self.entries["first_name"].get().strip(),
             "last_name": self.entries["last_name"].get().strip(),
@@ -179,16 +227,15 @@ class BookingPage(ttk.Frame):
         self.on_availability_changed()
         for entry in self.entries.values():
             entry.delete(0, "end")
-        self.status.configure(
-            text=f"Rezervasyon numaranız: {reservation['reservation_id']}"
-        )
 
-        self.show_reservation_result(reservation["reservation_id"], summary)
+        reservation_id = reservation["reservation_id"]
+        self.status.configure(text=f"Rezervasyon numaranız: {reservation_id}")
+        self.show_reservation_result(reservation_id, summary)
 
     def show_reservation_result(self, reservation_id, summary):
         self.reservation_number.set(reservation_id)
         self.show_summary(summary)
-        self.result.pack(anchor="w", pady=(12, 0))
+        self.result.pack(anchor="w", pady=(8, 0))
 
     def copy_reservation_number(self):
         self.clipboard_clear()

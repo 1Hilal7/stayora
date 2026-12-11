@@ -4,18 +4,13 @@ Stayora, otel rezervasyonunu ve günlük otel yönetimini modelleyen üç kişil
 
 ## Proje durumu
 
-`main` tamamlanmış müşteri ve yönetim ekranlarını içeren güvenli teslim dalıdır. Premium çalışma `feature/premium-ui` üzerinde birleştirilir. P01 Core dalı ortak tema, ana giriş ekranı ve yeniden kullanılabilir Tkinter bileşenlerini sağlar.
+Premium müşteri ve yönetici ekranları aynı servis ve veri dosyasıyla çalışır. Kaynak kodu çalıştırmak için bağımsız bir uygulama paketi gerekmez.
 
 ## Kurulum ve çalıştırma
 
 Premium geliştirme için Python **3.12 veya 3.13** ve çalışan Tkinter desteği kullanın. CI, Ubuntu üzerinde Python 3.12 ve `python3-tk` kullanacak şekilde yapılandırılmıştır. Uygulama Python standart kütüphanesi, Tkinter/ttk ve JSON kullanır.
 
-```sh
-git clone https://github.com/1Hilal7/stayora.git
-cd stayora
-```
-
-Premium Core dalı yerelde hazırsa `git switch feature/premium-core` ile P01 arayüzünü açın. Entegrasyon akışı [katkı rehberinde](CONTRIBUTING.md).
+Teslim arşivini yazma izniniz olan bir klasöre çıkarın. Terminalde `main.py` dosyasının bulunduğu proje klasörüne geçin. `core/`, `ui/` ve `data/hotel.json` aynı dizin yapısında kalmalıdır. Aşağıdaki komutları işletim sisteminize göre sırayla çalıştırın. Uygulamayı kapattıktan sonra son komutla testleri çalıştırabilirsiniz.
 
 ### Windows
 
@@ -45,6 +40,8 @@ python3 -m unittest discover -s tests -v
 
 **Demo yönetici hesabı** — Kullanıcı adı `admin`, parola `Stayora123!`. Giriş yetkisi uygulama oturumunun belleğinde tutulur.
 
+Aynı otel dosyasını birden fazla pencerede düzenlemekten kaçının. Başka bir oturum kaydettiğinde eski verilerle yapılan yazma reddedilir. Sayfayı yeniden açıp güncel bilgileri kontrol edin ve işlemi yeniden deneyin.
+
 ## Mimari ve dizin yapısı
 
 `main.py` olay döngüsünü başlatır. `App` tek Tk penceresini ve tek `HotelService` örneğini oluşturur. Ekranlar aynı servisi çağırır. Servis doğrulama, yetki, çakışma, fiyat ve rapor kurallarını yürütür. `JsonRepository` model kayıtlarını JSON ile eşler. Ayrıntılar [mimari belgesinde](docs/core/architecture.md).
@@ -65,7 +62,7 @@ docs/report/            Kabul matrisi ve birleşik rapor taslağı
 
 ### JSON kalıcılığı
 
-Uygulama veriyi proje kökündeki UTF-8 `data/hotel.json` dosyasında `rooms` ve `reservations` listeleriyle saklar. Müşteri bilgileri rezervasyonlara aittir. Dosya ilk veri erişiminde eksikse örnek oda ile oluşturulur. Bozuk dosya hata üretir ve korunur. Başarılı yazmada repository aynı dizindeki geçici dosyayı `os.replace()` ile hedefe taşır. İptal edilen kayıt geçmişte kalır ve uygunluk hesabına girmez.
+Kaynak koddan çalıştırılan uygulama veriyi proje kökündeki UTF-8 `data/hotel.json` dosyasında `rooms` ve `reservations` listeleriyle saklar. Müşteri bilgileri rezervasyonlara aittir. Dosya ilk veri erişiminde eksikse örnek oda ile oluşturulur. Bozuk dosya hata üretir ve korunur. Başarılı yazmada repository aynı dizindeki geçici dosyayı `os.replace()` ile hedefe taşır. İptal edilen kayıt geçmişte kalır ve uygunluk hesabına girmez.
 
 ## Ekip ve teslim belgeleri
 

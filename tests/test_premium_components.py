@@ -11,9 +11,10 @@ from core.hotel_service import HotelService
 from core.repository import JsonRepository
 from ui.admin.login import AdminLoginPage
 from ui.admin.panel import AdminPanel
+from ui.charts import OccupancyDonut, WeeklyOccupancyChart
 from ui.components import (
     BarChart, Card, DonutChart, KPICard, PageHeading, RoomIllustration,
-    ScrollableFrame, Sidebar, StatusBadge, Topbar, draw_icon,
+    ScrollableFrame, Sidebar, StatusBadge, Topbar, draw_icon, draw_logo,
 )
 from ui.customer.panel import CustomerPanel
 from ui.home import HomePage
@@ -30,6 +31,22 @@ class PremiumTkTests(TestCase):
         self.root.geometry("960x640")
         apply_theme(self.root)
 
+    def _window_sizes(self):
+        max_width, max_height = self.root.maxsize()
+        tested = set()
+        for width, height in ((960, 640), (1200, 760), (1440, 900)):
+            target = f"{width}x{height}"
+            size = f"{min(width, max_width)}x{min(height, max_height)}"
+            if size != target:
+                with self.subTest(requested=target):
+                    self.skipTest(
+                        f"{target} doğrulanamadı. Tk sınırı {max_width}x{max_height}. "
+                        f"Yerleşim kontrolü {size} boyutunda."
+                    )
+            if size not in tested:
+                tested.add(size)
+                yield size
+
     def _assert_inside(self, widget, container):
         self.assertTrue(widget.winfo_ismapped())
         x = widget.winfo_rootx() - container.winfo_rootx()
@@ -38,6 +55,38 @@ class PremiumTkTests(TestCase):
         self.assertGreaterEqual(y, 0)
         self.assertLessEqual(x + widget.winfo_width(), container.winfo_width())
         self.assertLessEqual(y + widget.winfo_height(), container.winfo_height())
+
+    @staticmethod
+    def _descendants(parent):
+        for child in parent.winfo_children():
+            yield child
+            yield from PremiumTkTests._descendants(child)
+
+    def test_logo_scales_with_five_distinct_gold_stars(self):
+        canvas = tk.Canvas(self.root)
+        for size in (40, 56, 152):
+            with self.subTest(size=size):
+                canvas.delete("all")
+                items = draw_logo(canvas, 12, 18, size)
+                self.assertIsInstance(items, tuple)
+                self.assertEqual(items, canvas.find_all())
+                stars = canvas.find_withtag("stayora-star")
+                self.assertEqual(len(stars), 5)
+                last_right = 12
+                for star in stars:
+                    self.assertEqual(canvas.type(star), "polygon")
+                    self.assertEqual(canvas.itemcget(star, "fill"), COLORS["accent"])
+                    coordinates = canvas.coords(star)
+                    horizontal, vertical = coordinates[::2], coordinates[1::2]
+                    self.assertGreater(min(horizontal), last_right)
+                    self.assertGreater(min(vertical), 18 + size * .75)
+                    self.assertLess(max(vertical), 18 + size)
+                    last_right = max(horizontal)
+                x1, y1, x2, y2 = canvas.bbox("all")
+                self.assertGreaterEqual(x1, 12)
+                self.assertGreaterEqual(y1, 18)
+                self.assertLessEqual(x2, 12 + size)
+                self.assertLessEqual(y2, 18 + size)
 
     def test_sidebar_selection_and_exit(self):
         navigate, exit_command = Mock(), Mock()
@@ -87,27 +136,40 @@ class PremiumTkTests(TestCase):
         page = HomePage(self.root, app, None)
         page.pack(fill="both", expand=True)
 
-        def buttons(parent):
-            for child in parent.winfo_children():
-                if isinstance(child, ttk.Button):
-                    yield child
-                yield from buttons(child)
-
-        customer, admin = buttons(page)
-        for size in ("960x640", "1200x760", "1440x900"):
+        widgets = list(self._descendants(page))
+        customer, admin = (widget for widget in widgets if isinstance(widget, ttk.Button))
+        canvases = [widget for widget in widgets if isinstance(widget, tk.Canvas)]
+        labels = [widget for widget in widgets if isinstance(widget, ttk.Label)]
+        self.assertIn("Konaklamanın\nyeni deneyimi.", [label.cget("text") for label in labels])
+        self.assertEqual(customer.cget("style"), "Primary.TButton")
+        self.assertEqual(admin.cget("style"), "Secondary.TButton")
+        for size in self._window_sizes():
             with self.subTest(size=size):
                 self.root.geometry(size)
                 self.root.update()
                 self.assertEqual(f"{page.winfo_width()}x{page.winfo_height()}", size)
-                for button in (customer, admin):
-                    self._assert_inside(button, page)
+                for widget in (*labels, *canvases, customer, admin):
+                    self._assert_inside(widget, widget.master)
+                    self._assert_inside(widget, page)
+                    self.assertGreaterEqual(widget.winfo_width(), widget.winfo_reqwidth())
+                    self.assertGreaterEqual(widget.winfo_height(), widget.winfo_reqheight())
+                self.assertEqual(customer.winfo_width(), admin.winfo_width())
+                self.assertEqual(customer.master.winfo_height(), admin.master.winfo_height())
+                self.assertEqual(sum(len(canvas.find_withtag("stayora-star")) for canvas in canvases), 5)
+                for canvas in canvases:
+                    x1, y1, x2, y2 = canvas.bbox("all")
+                    self.assertGreaterEqual(x1, 0)
+                    self.assertGreaterEqual(y1, 0)
+                    self.assertLessEqual(x2, canvas.winfo_width())
+                    self.assertLessEqual(y2, canvas.winfo_height())
                 customer.focus_force()
                 self.root.update()
                 self.assertEqual(self.root.focus_get(), customer)
                 self.assertEqual(customer.tk_focusNext(), admin)
                 self.assertEqual(admin.tk_focusPrev(), customer)
         customer.event_generate("<Return>")
-        admin.invoke()
+        admin.focus_force()
+        admin.event_generate("<Return>")
         app.show_customer.assert_called_once_with()
         app.show_admin_login.assert_called_once_with()
 
@@ -253,6 +315,82 @@ class PremiumTkTests(TestCase):
                 self.assertTrue(style.lookup(name, "background", (state,)))
         self.assertEqual(style.lookup("Primary.TButton", "foreground"), COLORS["navy"])
 
+    def test_occupancy_charts_use_dates_and_absolute_percentages(self):
+        days = [(f"{day:02d}/12", 25) for day in range(1, 8)]
+        chart = WeeklyOccupancyChart(self.root, days, width=340, height=220)
+        text = self._canvas_text(chart)
+        for label, _ in days:
+            self.assertIn(label, text)
+        self.assertIn("%100", text)
+        self.assertIn("%0", text)
+
+        def first_height():
+            bar = next(item for item in chart.find_all() if chart.type(item) == "rectangle")
+            _, top, _, bottom = chart.coords(bar)
+            return bottom - top
+
+        low = first_height()
+        chart.set_data([(day, 100) for day, _ in days])
+        self.assertGreater(low, 0)
+        self.assertAlmostEqual(first_height(), low * 4)
+        donut = OccupancyDonut(self.root, [("Dolu", 1), ("Müsait", 3)])
+        self.assertIn("%25,0", self._canvas_text(donut))
+
+    def test_small_window_results_actions_and_admin_tables(self):
+        with TemporaryDirectory() as directory:
+            service = HotelService(JsonRepository(Path(directory) / "hotel.json"))
+            panel = CustomerPanel(self.root, Mock(), service)
+            panel.pack(fill="both", expand=True)
+            panel.show_page("Uygun Oda Ara")
+            search = panel.room_search_page
+            search.check_in_var.set("2026-12-10")
+            search.check_out_var.set("2026-12-12")
+            search.guest_count_var.set("2")
+            search.search()
+            self.root.update()
+            table = search.results.table
+            row, = table.get_children()
+            self.assertEqual(table.yview(), (0.0, 1.0))
+            _, y, _, height = table.bbox(row)
+            self.assertLessEqual(y + height, table.winfo_height())
+            self._assert_inside(search.reserve_button, search)
+            search.results.show_catalog_view("cards")
+            self.root.update()
+            self.assertGreater(search.results.catalog_scroller.canvas.winfo_height(), 80)
+            search.select_room_from_card("101")
+            search.reserve_button.invoke()
+            booking = panel.booking_page
+            for field, text in (("first_name", "Demo"), ("last_name", "Test"),
+                                ("phone", "05550000001")):
+                booking.entries[field].insert(0, text)
+            with patch("ui.customer.booking.messagebox.askyesno", return_value=True):
+                booking.show_quote()
+            self.root.update()
+            self._assert_inside(booking.status, booking)
+            self._assert_inside(booking.result, booking)
+            panel.show_page("Rezervasyon Sorgula")
+            lookup = panel.reservation_lookup_page
+            lookup.reservation_number_entry.insert(0, booking.reservation_number.get())
+            lookup.lookup_reservation()
+            self.root.update()
+            for button in (lookup.cancel_button, lookup.copy_button):
+                self._assert_inside(button, lookup)
+            panel.destroy()
+
+            service.login("admin", "Stayora123!")
+            admin = AdminPanel(self.root, Mock(), service)
+            admin.pack(fill="both", expand=True)
+            for title in ("Rezervasyonlar", "Müşteriler"):
+                admin.show_page(title)
+                self.root.update()
+                table = admin.page.table
+                row, = table.get_children()
+                table.selection_set(row)
+                self.root.update()
+                self._assert_inside(table, admin.page)
+                self.assertEqual(table.yview(), (0.0, 1.0))
+                self._assert_inside(admin.page.detail_card, admin.page.controls.canvas)
+
     def test_existing_panels_and_all_routes_with_real_service_at_all_sizes(self):
         with TemporaryDirectory() as directory:
             source = Path(__file__).resolve().parents[1] / "data" / "hotel.json"
@@ -264,10 +402,12 @@ class PremiumTkTests(TestCase):
                 "app.HotelService", return_value=service
             ):
                 app = App()
-            for size in ("960x640", "1200x760", "1440x900"):
+            for size in self._window_sizes():
                 with self.subTest(size=size):
                     self.root.geometry(size)
-                    app.show_customer()
+                    customer_entry, _ = (widget for widget in self._descendants(app.page)
+                                         if isinstance(widget, ttk.Button))
+                    customer_entry.invoke()
                     self.assertIsInstance(app.page, CustomerPanel)
                     self.root.update()
                     for name, button in app.page.sidebar.buttons.items():
@@ -277,7 +417,9 @@ class PremiumTkTests(TestCase):
                         self.assertEqual(app.page.heading.title.cget("text"), name)
                     app.page.sidebar.exit_button.invoke()
                     self.assertIsInstance(app.page, HomePage)
-                    app.show_admin()
+                    _, admin_entry = (widget for widget in self._descendants(app.page)
+                                      if isinstance(widget, ttk.Button))
+                    admin_entry.invoke()
                     self.assertIsInstance(app.page, AdminLoginPage)
                     self.assertTrue(service.login(username="admin", password="Stayora123!"))
                     app.show_admin()

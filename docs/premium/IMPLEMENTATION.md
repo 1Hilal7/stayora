@@ -9,10 +9,16 @@ P01, `feature/premium-core` dalında ortak görsel altyapıyı ve ana giriş ekr
 | `ui/theme.py` | Premium renk tokenları ve 4/8/12/16/24/32 spacing. Georgia veya sistemdeki serif başlıklar. Formlar, tablolar ve gövde sistem fontunu kullanır. Mevcut ttk stil adları korunur. |
 | `ui/components.py` | Sidebar ve PageHeading uyumluluğu, Topbar, veri güncellenebilir Card ve KPICard, ScrollableFrame ve StatusBadge. Bileşenler gerçek ttk kontrollerini kullanır. Grafik ve çizim API'leri de bu modülden içe aktarılabilir. |
 | `ui/charts.py`, `ui/illustrations.py` | Canvas grafikleri ve özgün yerel vektör çizimleri. Grafik güncellemesi önce tüm veriyi doğrular; Canvas çizimi güncelleme ve yeniden boyutlandırmada temizlenir. |
-| `ui/home.py` | Lacivert marka bölümü, altın kemer logosu, fildişi giriş alanı, müşteri ve yönetici için ayrı kartlar. İki düğme mevcut App rotalarını çağırır. |
+| `ui/home.py` | Lacivert marka bölümü, beş yıldızlı altın otel amblemi, fildişi giriş alanı, müşteri ve yönetici için ayrı kartlar. İki düğme mevcut App rotalarını çağırır. |
 | `tests/test_core.py`, `tests/test_premium_components.py` | Tema beklentisinde Georgia başlık ve sistem gövde fontu. Yeni gerçek Tk kontrolleri ve mevcut ekranlar için geçici verili rota testi. |
 | `AGENTS.md`, `CONTRIBUTING.md`, `PROJECT_SPEC.md`, `README.md` | Premium dal düzeni, kurulum ve ortak bileşen bağlantıları. |
 | `docs/premium/` | Kullanıcı tarafından sağlanan ortak sözleşme, uygulanan API rehberi ve entegrasyon kaydı. |
+
+## P01.1 marka ve ana ekran
+
+`a68ddfa` sürümündeki ince kare çerçeve, mimari çizgiler ve merkezi giriş marka referansı olarak kullanıldı. Ortak amblem, simetrik cephe, kat çizgileri ve Canvas üzerinde beş altın yıldızla yeniden çizildi. Yıldızlar kurgusal Stayora kimliğinin parçasıdır. Ana ekranda amblem 152 piksel, Sidebar ve Topbar'da 40 piksel boyutunda gösterilir. `draw_logo(canvas, x, y, size)` öğe kimliklerini demet olarak döndürmeye devam eder.
+
+Sol sütunun çerçevesi ve köşe süsleri pencere büyüdükçe yeniden çizilir. Sağ sütunda serif karşılama başlığı ve eş boyda iki giriş kartı bulunur. Altın müşteri düğmesi ile lacivert yönetim düğmesi kartların genişliğine yayılır. Constructor imzaları, menü sözlükleri, seçimi gösteren stiller ve App geri çağrıları P01 ile aynı sözleşmeyi kullanır.
 
 ## Müşteri paneli
 
@@ -41,3 +47,7 @@ P01, `feature/premium-core` dalında ortak görsel altyapıyı ve ana giriş ekr
 - Windows'ta gerçek pencere ve fiziksel fare tekerleği kontrolü bu turda çalıştırılmadı. P01 testi, henüz geliştirilmemiş Premium müşteri ve yönetici tasarımlarının birleşik kabulü yerine geçmez.
 - Geçici demo kopyasında 7 Aralık 2026 için 12 dolu, 8 müsait oda, 4 giriş ve 0 çıkış doğrulandı. 7–13 Aralık doluluk serisi sırasıyla %60, %45, %30, %20, %10, %0 ve %15 çıktı. İstatistikler 25 rezervasyon, 20 aktif kayıt, 5 iptal ve 155.150,00 TL rezervasyon tutarı döndürdü. Müşteri sorgusu 25 rezervasyon satırı döndürdü.
 - macOS ekran yakalaması ana Tk penceresini içeren bir görüntü vermedi. Teslime ekran görüntüsü eklenmedi.
+
+### P01.1 doğrulaması
+
+macOS ve Tk destekli Python 3.13.18 ile `/opt/homebrew/bin/python3.13 -m unittest discover -s tests -v` sonucunda 134 başarılı, 0 başarısız, 0 atlanan test. Ana ekranın 960×640, 1200×760 ve 1440×900 boyutlarında gerçek Tk widget sınırları, Canvas öğeleri, iki eş kart, odak sırası ve Enter eylemleri kontrol edildi. Ortak amblemin 40, 56 ve 152 piksel boyutlarındaki beş yıldızı ayrı doğrulandı. Ana ekran düğmeleri, geçici demo JSON kopyası ve gerçek servisle müşteri paneline ve yönetici girişine ulaştı. `git diff --check` temiz ve üretim JSON özeti `HEAD` ile aynı. Windows'ta P01.1 görsel kabulü çalıştırılmadı.

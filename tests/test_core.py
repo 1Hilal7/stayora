@@ -637,6 +637,41 @@ class CustomerServiceTests(unittest.TestCase):
         self.assertEqual(self.service.list_rooms(), [])
         self.assertEqual(self.available_room_numbers("2026-12-10", "2026-12-13"), [])
 
+    def test_stale_reservation_cannot_overwrite_another_session(self):
+        other = HotelService(JsonRepository(self.path))
+        other.list_rooms()
+        original = self.create_reservation()
+        committed = self.path.read_bytes()
+        with self.assertRaisesRegex(HotelError, "başka bir oturum"):
+            other.create_reservation(**self.customer)
+        self.assertEqual(self.path.read_bytes(), committed)
+        with self.assertRaisesRegex(HotelError, "uygun değil"):
+            other.create_reservation(**self.customer)
+        self.assertEqual(other.get_reservation(original["reservation_id"]), original)
+
+    def test_stale_room_change_can_be_retried_without_losing_either_room(self):
+        other = HotelService(JsonRepository(self.path))
+        for service in (self.service, other):
+            service.login("admin", "Stayora123!")
+            service.list_rooms()
+        self.service.add_room("101", "single", 1, 500)
+        with self.assertRaisesRegex(HotelError, "başka bir oturum"):
+            other.add_room("102", "double", 2, 600)
+        other.add_room("102", "double", 2, 600)
+        rooms, _ = JsonRepository(self.path).load()
+        self.assertEqual([room.room_number for room in rooms[-2:]], ["101", "102"])
+
+    def test_busy_writer_rejects_save_and_releases_lock_after_error(self):
+        before = self.path.read_bytes()
+        with self.assertRaises(RuntimeError):
+            with JsonRepository(self.path)._write_lock():
+                with self.assertRaises(HotelError):
+                    self.create_reservation()
+                self.assertEqual(self.path.read_bytes(), before)
+                raise RuntimeError("interrupted")
+        self.create_reservation()
+        self.assertEqual(len(self.repository.load()[1]), 1)
+
     def test_first_customer_read_initializes_missing_repository(self):
         path = self.path.parent / "first" / "hotel.json"
         repository = JsonRepository(path)

@@ -54,9 +54,15 @@ class Topbar(ttk.Frame):
         self.columnconfigure(1, weight=1)
         brand = ttk.Frame(self, style="Sidebar.TFrame")
         brand.grid(row=0, column=0, sticky="nw", padx=(0, 16))
-        ttk.Label(brand, text="Stayora", style="TopbarBrand.TLabel").pack(anchor="w")
+        mark = tk.Canvas(brand, width=40, height=40, background=COLORS["navy"],
+                         highlightthickness=0, takefocus=False)
+        draw_logo(mark, 0, 0, 40)
+        mark.pack(side="left", padx=(0, 8))
+        wordmark = ttk.Frame(brand, style="Sidebar.TFrame")
+        wordmark.pack(side="left")
+        ttk.Label(wordmark, text="Stayora", style="TopbarBrand.TLabel").pack(anchor="w")
         if subtitle:
-            ttk.Label(brand, text=subtitle, style="BrandSubtitle.TLabel").pack(anchor="w")
+            ttk.Label(wordmark, text=subtitle, style="BrandSubtitle.TLabel").pack(anchor="w")
         self._menu = ttk.Frame(self, style="Sidebar.TFrame")
         self._menu.grid(row=0, column=1, sticky="ew")
         self.buttons = {}

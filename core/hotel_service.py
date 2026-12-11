@@ -153,7 +153,12 @@ class HotelService:
 
     def _save_state(self, rooms, reservations):
         self._validate_state(rooms, reservations)
-        self.repository.save(rooms, reservations)
+        try:
+            self.repository.save(rooms, reservations, expected=self._state)
+        except HotelError:
+            # A competing writer may have committed since the last read.
+            self._state = None
+            raise
         self._state = rooms, reservations
 
     def _validate_state(self, rooms, reservations, *, check_overlaps=True):
