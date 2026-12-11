@@ -26,8 +26,12 @@ class RoomSearchTests(unittest.TestCase):
             check_in_entry=Mock(**{"get.return_value": "2026-12-10"}),
             check_out_entry=Mock(**{"get.return_value": "2026-12-12"}),
             guest_count_entry=Mock(**{"get.return_value": "2"}),
+            room_type_var=Mock(**{"get.return_value": "Tümü"}),
+            min_price_var=Mock(**{"get.return_value": ""}),
+            max_price_var=Mock(**{"get.return_value": ""}),
             search_status=Mock(),
             results=Mock(),
+            select_room_from_card=Mock(),
             reserve_button=Mock(),
         )
         page.results.table.get_children.return_value = ()
@@ -40,11 +44,46 @@ class RoomSearchTests(unittest.TestCase):
             guest_count=2,
         )
         page.results.show_rooms.assert_called_once_with(
-            [], empty_message=(
+            [],
+            empty_message=(
                 "Bu tarihler ve kişi sayısı için uygun oda yok. "
                 "Kriterleri değiştirip yeniden arayın."
-            )
+            ),
         )
+    def test_search_filters_available_rooms_by_type_and_price(self):
+        service = create_autospec(HotelService, instance=True, spec_set=True)
+        matching_room = {
+            "room_number": "102",
+            "room_type": "double",
+            "nightly_price": 1500,
+        }
+        service.find_available_rooms.return_value = [
+            matching_room,
+            {"room_number": "103", "room_type": "double", "nightly_price": 1800},
+            {"room_number": "202", "room_type": "family", "nightly_price": 1400},
+        ]
+
+        page = SimpleNamespace(
+            service=service,
+            check_in_entry=Mock(**{"get.return_value": "2027-12-10"}),
+            check_out_entry=Mock(**{"get.return_value": "2027-12-12"}),
+            guest_count_entry=Mock(**{"get.return_value": "2"}),
+            room_type_var=Mock(**{"get.return_value": "Çift Kişilik"}),
+            min_price_var=Mock(**{"get.return_value": "1000"}),
+            max_price_var=Mock(**{"get.return_value": "1500,00"}),
+            search_status=Mock(),
+            results=Mock(),
+            select_room_from_card=Mock(),
+            reserve_button=Mock(),
+        )
+        page.results.table.get_children.return_value = ()
+
+        RoomSearchPage.search(page)
+
+        displayed_rooms = page.results.show_rooms.call_args.args[0]
+        self.assertEqual(displayed_rooms, [matching_room])
+        self.assertEqual(page.result_rooms, [matching_room])
+
 
     def test_show_rooms_inserts_a_formatted_room_row(self):
         page = SimpleNamespace(table=Mock(), status=Mock())
@@ -141,7 +180,7 @@ class RoomSearchTests(unittest.TestCase):
 
         panel = SimpleNamespace(
             heading=Mock(),
-            sidebar=Mock(),
+            topbar=Mock(),
             descriptions={"Uygun Oda Ara": "Arama"},
             rooms_page=Mock(),
             room_search_page=search,
@@ -168,6 +207,34 @@ class RoomSearchTests(unittest.TestCase):
 
 
 class BookingTests(unittest.TestCase):
+    def test_clearing_quote_removes_price_and_preserves_reservation_number(self):
+        page = SimpleNamespace(
+            quote_details=Mock(),
+            quote_breakdown=Mock(),
+            quote_total=Mock(),
+            status=Mock(),
+            reservation_number=Mock(),
+        )
+
+        BookingPage.show_summary(
+            page,
+            "Oda numarası: 103\n"
+            "Gece sayısı: 2\n"
+            "Gecelik fiyat: 1.500,00 TL\n"
+            "Toplam: 3.000,00 TL",
+        )
+        page.quote_total.configure.assert_called_once_with(text="Toplam: 3.000,00 TL")
+
+        BookingPage.clear_quote_summary(page)
+
+        page.quote_details.configure.assert_called_with(
+            text="Güncel teklifi görmek için Fiyatı Gör düğmesini kullanın.",
+            style="CardMuted.TLabel",
+        )
+        page.quote_breakdown.configure.assert_called_with(text="")
+        page.quote_total.configure.assert_called_with(text="")
+        page.reservation_number.set.assert_not_called()
+
     def test_only_confirmed_quote_creates_reservation(self):
         form_values = {
             "first_name": "Deniz",
@@ -191,6 +258,7 @@ class BookingTests(unittest.TestCase):
                 )
                 service.quote_reservation.return_value = {
                     **quote_details,
+                    "room_type": "double",
                     "nights": 2,
                     "nightly_price": 1500.0,
                     "total_price": 3000.0,
@@ -276,6 +344,7 @@ class ReservationLookupTests(unittest.TestCase):
                     status=Mock(),
                     details=Mock(),
                     cancel_button=Mock(),
+                    copy_button=Mock(),
                 )
                 page.show_reservation = partial(
                     ReservationLookupPage.show_reservation, page
